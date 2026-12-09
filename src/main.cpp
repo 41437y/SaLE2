@@ -31,6 +31,8 @@ class Dirt2App : public rex::app::TitleApp {
     // précédent (voir docs/upscaling.md). Le jitter vertical est passé à DLSS dans l'autre sens
     // (Y vers le haut côté GPU). Le masque d'ombre plein écran (pixel shader 18753C34E1722B93)
     // lit la profondeur déjà décalée : il n'est pas décalé lui-même, sinon les ombres vibrent.
+    // Seule la scène 4xMSAA est décalée : la pré-passe (1x) reste en place, sinon les ombres
+    // calculées depuis sa profondeur changent à chaque image et clignotent.
     // Ignorés sans le pilote D3D12 : (void) plutôt que REX_TRY_VOID.
     const std::pair<const char*, const char*> dlss_defaults[] = {
         {"gpu.d3d12.dlss_after_pixel_shader", "A8658349E7515F4A"},
@@ -40,6 +42,7 @@ class Dirt2App : public rex::app::TitleApp {
         {"gpu.d3d12.dlss_motion_bias", "0.50196"},
         {"gpu.d3d12.dlss_jitter_scale_y", "-1"},
         {"gpu.d3d12.temporal_jitter_exclude_shaders", "18753C34E1722B93"},
+        {"gpu.d3d12.temporal_jitter_msaa_only", "true"},
         {"gpu.d3d12.dlss_motion_scale_x", "-40"},
         {"gpu.d3d12.dlss_motion_scale_y", "-40"},
     };
