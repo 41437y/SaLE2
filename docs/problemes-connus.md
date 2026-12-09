@@ -7,7 +7,8 @@ une cinématique se termine (par exemple l'introduction, environ 2 minutes aprè
 laisse défiler). Journal : `D3D12 device removed: HRESULT 0x887A0001, INVALID_CALL` dans le fil
 `GPU Commands`, puis « Graphics device lost ».
 
-**Contournement** : rester en 1x (réglage d'origine), ou passer les cinématiques avec Start.
+**Contournement** : rester en 1x (réglage d'origine). Les cinématiques ne peuvent pas être passées, donc
+pas d'autre contournement : le menu rend 2x à 4x indisponibles et propose « REVENIR EN 1x ».
 
 Constats (2026-12-09, RTX 3060, écran 2560x1440) :
 - 1x en plein écran sans bordure 1440p : la cinématique se termine sans problème ;

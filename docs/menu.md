@@ -9,7 +9,7 @@ Navigation à la manette : croix ou stick gauche pour se déplacer, **A** pour v
 
 | Onglet | Réglages | Prise d'effet |
 |---|---|---|
-| Affichage | Plein écran / exclusif / fenêtré, taille de fenêtre, résolution de rendu (1x à 4x : **au-dessus de 1x, plantage en fin de cinématique**), bandes noires | Immédiate, sauf la résolution de rendu (relance) |
+| Affichage | Plein écran / exclusif / fenêtré, taille de fenêtre, résolution de rendu (1x seulement : **2x à 4x indisponibles, plantage en fin de cinématique**), bandes noires | Immédiate, sauf la résolution de rendu (relance) |
 | Upscaling | Bilinéaire / CAS / FSR 1, netteté, passes FSR | Immédiate |
 | Performances | Compteur d'images, synchro verticale, limite d'images, VRR | Immédiate |
 | Langue | Automatique (Windows), français, anglais, allemand, espagnol, italien | Au prochain lancement |

@@ -486,12 +486,15 @@ class MenuDialog final : public rex::ui::DialogBase {
     std::array<std::string, 4> labels;
     for (int i = 0; i < 4; ++i) {
       labels[i] = std::format("{}x  -  {} x {}{}", i + 1, base_w * (i + 1), base_h * (i + 1),
-                              i == 0 ? "  (d'origine)" : "  - PLANTE en fin de cinématique");
+                              i == 0 ? "  (d'origine)" : "  - indisponible (plantage)");
     }
     ImGui::SetNextItemWidth(Row("Résolution de rendu", "Taille à laquelle le jeu dessine l'image."));
     if (ImGui::BeginCombo("##render_scale", labels[scale - 1].c_str())) {
       for (int i = 0; i < 4; ++i) {
-        if (ImGui::Selectable(labels[i].c_str(), scale == i + 1)) {
+        // Au-dessus de 1x, le jeu plante à la fin de chaque cinématique, et elles ne se passent
+        // pas : choix bloqués jusqu'à la correction (docs/problemes-connus.md).
+        const ImGuiSelectableFlags flags = i == 0 ? 0 : ImGuiSelectableFlags_Disabled;
+        if (ImGui::Selectable(labels[i].c_str(), scale == i + 1, flags)) {
           Set("gpu.resolution_scale_x", std::to_string(i + 1));
           Set("gpu.resolution_scale_y", std::to_string(i + 1));
         }
@@ -503,9 +506,13 @@ class MenuDialog final : public rex::ui::DialogBase {
       ImGui::PushTextWrapPos(0.0f);
       ImGui::TextUnformatted("ATTENTION - PLANTAGE : au-dessus de 1x, le jeu plante à la fin "
                              "de chaque cinématique (problème connu, correction prévue). "
-                             "Passez toujours les cinématiques avec Start, ou revenez en 1x.");
+                             "Revenez en 1x.");
       ImGui::PopTextWrapPos();
       ImGui::PopStyleColor();
+      if (ImGui::Button("REVENIR EN 1x")) {
+        Set("gpu.resolution_scale_x", "1");
+        Set("gpu.resolution_scale_y", "1");
+      }
     }
     CheckRow("Bandes noires (garder le 16:9)", "##letterbox", "gpu.xenos.present_letterbox");
     Note(std::format("Taille de l'écran : {:.0f} x {:.0f}. La résolution de rendu s'applique au prochain "
