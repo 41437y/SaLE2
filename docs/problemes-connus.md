@@ -1,5 +1,24 @@
 # Problèmes connus
 
+## Plantage à la fin des cinématiques avec une résolution de rendu au-dessus de 1x
+
+**Symptôme** : avec la résolution de rendu à 2x (`gpu.resolution_scale_x/y = 2`), le jeu plante quand
+une cinématique se termine (par exemple l'introduction, environ 2 minutes après le lancement, si on la
+laisse défiler). Journal : `D3D12 device removed: HRESULT 0x887A0001, INVALID_CALL` dans le fil
+`GPU Commands`, puis « Graphics device lost ».
+
+**Contournement** : rester en 1x (réglage d'origine), ou passer les cinématiques avec Start.
+
+Constats (2026-12-09, RTX 3060, écran 2560x1440) :
+- 1x en plein écran sans bordure 1440p : la cinématique se termine sans problème ;
+- 2x : plantage en plein écran exclusif comme sans bordure, avec ou sans FSR ;
+- même pile d'appels à chaque plantage, dans `rexgpu-xenos-d3d12.dll`, côté rendu du jeu
+  (mise à l'échelle de la résolution du SDK) et non dans l'affichage final.
+
+**Prochaine étape** : journal avec `[gpu.d3d12] debug = true` (outils graphiques Windows installés) pour
+obtenir le message de la couche de débogage et les fils d'Ariane DRED ; à traiter avec la phase 3
+(ultrawide, 60 fps), qui touche à la résolution.
+
 ## Pas de ralenti de fin de course
 
 **Symptôme** : après une course, l'écran de revisionnage complet ne s'affiche pas. Le flashback (retour en

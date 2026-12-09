@@ -486,7 +486,7 @@ class MenuDialog final : public rex::ui::DialogBase {
     std::array<std::string, 4> labels;
     for (int i = 0; i < 4; ++i) {
       labels[i] = std::format("{}x  -  {} x {}{}", i + 1, base_w * (i + 1), base_h * (i + 1),
-                              i == 0 ? "  (d'origine)" : "");
+                              i == 0 ? "  (d'origine)" : "  (expérimental)");
     }
     ImGui::SetNextItemWidth(Row("Résolution de rendu", "Taille à laquelle le jeu dessine l'image."));
     if (ImGui::BeginCombo("##render_scale", labels[scale - 1].c_str())) {
@@ -497,6 +497,15 @@ class MenuDialog final : public rex::ui::DialogBase {
         }
       }
       ImGui::EndCombo();
+    }
+    if (scale > 1) {
+      ImGui::PushStyleColor(ImGuiCol_Text, kOrange);
+      ImGui::PushTextWrapPos(0.0f);
+      ImGui::TextUnformatted("Attention : au-dessus de 1x, le jeu peut planter à la fin d'une "
+                             "cinématique (problème connu). Passez les cinématiques avec Start, "
+                             "ou revenez en 1x.");
+      ImGui::PopTextWrapPos();
+      ImGui::PopStyleColor();
     }
     CheckRow("Bandes noires (garder le 16:9)", "##letterbox", "gpu.xenos.present_letterbox");
     Note(std::format("Taille de l'écran : {:.0f} x {:.0f}. La résolution de rendu s'applique au prochain "
