@@ -32,6 +32,15 @@ powershell -ExecutionPolicy Bypass -File tools\standalone\build.ps1
 
 Critère de réussite : `dirt2.exe` compilé ainsi lance une course comme la version Visual Studio.
 
+**Résultat (2026-12-09) : réussi.**
+- Installation de la chaîne : 20 min, 5,6 Go (dont LLVM complet, à réduire pour les joueurs) ;
+  CRT MSVC 14.52 (manifeste VS 2026), SDK Windows 10.0.28000.
+- Compilation complète (SDK + jeu) : 6 min 13 s, configuration comprise.
+- Outils utilisés : `clang`, `clang++`, `lld-link`, `llvm-ar`, `llvm-rc` de `F:\dirt2-toolchain` ;
+  aucun chemin Visual Studio ni SDK Windows installé dans la configuration.
+- `dirt2.exe` : 63,5 Mo (66,5 Mo avec Visual Studio). Course complète identique : rendu, eau,
+  éclairage, 30 fps, manette.
+
 ## Étapes suivantes
 
 2. Builder joueur : SDK et notre code précompilés et livrés ; chez le joueur, seuls la recompilation
