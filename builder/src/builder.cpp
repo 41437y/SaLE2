@@ -147,6 +147,25 @@ fs::path Layout::DefaultCacheDir(const fs::path& root) {
   return base.empty() ? root / "cache" : base / "DiRT2PC";
 }
 
+fs::path Layout::SavesDir(const fs::path& game) {
+  const fs::path base = SavedGamesDirectory();
+  return base.empty() ? game / "user" : base / "DiRT2 Recomp";
+}
+
+fs::path Layout::ConfigFile(const fs::path& root) {
+  const fs::path old_file = root / "DiRT2Recomp.cfg";
+  const fs::path base = RoamingAppDataDirectory();
+  if (base.empty()) return old_file;
+  const fs::path file = base / "DiRT2 Recomp" / "DiRT2Recomp.cfg";
+  std::error_code ec;
+  if (!fs::exists(file, ec) && fs::exists(old_file, ec)) {
+    fs::create_directories(file.parent_path(), ec);
+    fs::copy_file(old_file, file, ec);
+  }
+  if (!fs::exists(file.parent_path(), ec)) fs::create_directories(file.parent_path(), ec);
+  return fs::is_directory(file.parent_path(), ec) ? file : old_file;
+}
+
 Layout Layout::From(const fs::path& root, const Settings& settings) {
   Layout l;
   l.root = root;
@@ -165,7 +184,8 @@ Layout Layout::From(const fs::path& root, const Settings& settings) {
   l.build = l.work / "objets";
   l.dlss = l.work / "dlss";
   l.cache = settings.cache_dir.empty() ? DefaultCacheDir(root) : settings.cache_dir;
-  l.config_file = root / "DiRT2Recomp.cfg";
+  l.saves = SavesDir(l.game);
+  l.config_file = ConfigFile(root);
   l.log_file = l.work / "builder.log";
   return l;
 }
@@ -291,7 +311,36 @@ void SetTomlValue(std::vector<std::string>& lines, const std::string& table, con
 
 }  // namespace
 
+namespace {
+
+bool HasEntries(const fs::path& dir) {
+  std::error_code ec;
+  return fs::is_directory(dir, ec) && fs::directory_iterator(dir, ec) != fs::directory_iterator();
+}
+
+// Jusqu'à la 0.2.2, les sauvegardes étaient dans <jeu>\user. Elles sont recopiées une fois dans le
+// nouveau dossier, s'il est encore vide ; l'ancien dossier n'est pas touché.
+bool MigrateSaves(const Layout& layout, std::string& error) {
+  const fs::path old_dir = layout.game / "user";
+  std::error_code ec;
+  if (fs::equivalent(old_dir, layout.saves, ec) || !HasEntries(old_dir)) return true;
+  if (HasEntries(layout.saves)) return true;
+  fs::create_directories(layout.saves, ec);
+  fs::copy(old_dir, layout.saves, fs::copy_options::recursive | fs::copy_options::skip_existing, ec);
+  if (ec) {
+    error = "Impossible de recopier les sauvegardes de " + Slashes(old_dir) + " vers " +
+            Slashes(layout.saves) + " : " + ec.message();
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
 bool WriteGameConfig(const Layout& layout, const fs::path& iso, std::string& error) {
+  if (!MigrateSaves(layout, error)) return false;
+  std::error_code ec;
+  fs::create_directories(layout.saves, ec);
   const fs::path file = layout.game / "dirt2.toml";
   std::vector<std::string> lines;
   {
@@ -304,6 +353,7 @@ bool WriteGameConfig(const Layout& layout, const fs::path& iso, std::string& err
   }
   SetTomlValue(lines, "title", "game_root", TomlString(Narrow(iso.wstring())));
   SetTomlValue(lines, "app", "cache_root", TomlString(Narrow(layout.cache.wstring())));
+  SetTomlValue(lines, "app", "user_root", TomlString(Narrow(layout.saves.wstring())));
   std::ofstream out(file, std::ios::binary | std::ios::trunc);
   for (const auto& l : lines) out << l << "\n";
   if (!out) {

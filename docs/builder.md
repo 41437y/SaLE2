@@ -66,14 +66,17 @@ accessible en écriture (Program Files), DiRT2Recomp.exe se relance une fois en 
 sans droits administrateur.
 
 ```
-<dossier du jeu>\                       dirt2.exe, DLL, user\ (sauvegardes), logs\
+<dossier du jeu>\                       dirt2.exe, DLL, logs\ (user\ : sauvegardes jusqu'à la 0.2.2)
 <dossier du jeu>\construction\msvc       CRT + SDK Windows (xwin)
 <dossier du jeu>\construction\project    copie du projet, assets\default.xex (extrait de l'ISO), generated\
 <dossier du jeu>\construction\objets     objets de compilation (effaçables après coup, option)
 <dossier du jeu>\construction\builder.log
 <dossier du cache>\                     fichiers temporaires du jeu en marche (--app.cache_root : shaders ;
                                          plus tard la partition cache: des ralentis)
-DiRT2Recomp.cfg (à côté de l'exe)        ISO, dossiers, option de nettoyage, version construite
+%USERPROFILE%\Saved Games\DiRT2 Recomp  sauvegardes (--app.user_root), indépendantes du kit et du dossier
+                                         du jeu ; celles de <dossier du jeu>\user y sont recopiées une fois
+%APPDATA%\DiRT2 Recomp\DiRT2Recomp.cfg  ISO, dossiers, option de nettoyage, version construite ; repris de
+                                         l'ancien DiRT2Recomp.cfg à côté de l'exe s'il existe
 ```
 
 ### Déroulement

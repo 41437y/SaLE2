@@ -53,6 +53,8 @@ std::filesystem::path AskForFolder(void* owner_hwnd, const std::wstring& title,
 // Dossiers Windows standard.
 std::filesystem::path ProgramFilesDirectory();   // C:\\Program Files
 std::filesystem::path LocalAppDataDirectory();   // %LOCALAPPDATA%
+std::filesystem::path RoamingAppDataDirectory(); // %APPDATA%
+std::filesystem::path SavedGamesDirectory();     // %USERPROFILE%\\Saved Games (vide si introuvable)
 
 // Crée le dossier et donne aux utilisateurs le droit d'y écrire (icacls). À lancer en administrateur.
 int PrepareDirectoryElevated(const std::filesystem::path& dir);

@@ -281,6 +281,19 @@ std::filesystem::path LocalAppDataDirectory() {
   return KnownFolder(FOLDERID_LocalAppData, L"LOCALAPPDATA");
 }
 
+std::filesystem::path RoamingAppDataDirectory() {
+  return KnownFolder(FOLDERID_RoamingAppData, L"APPDATA");
+}
+
+std::filesystem::path SavedGamesDirectory() {
+  std::filesystem::path dir = KnownFolder(FOLDERID_SavedGames, L"");
+  if (dir.empty()) {
+    const std::filesystem::path profile = KnownFolder(FOLDERID_Profile, L"USERPROFILE");
+    if (!profile.empty()) dir = profile / L"Saved Games";
+  }
+  return dir;
+}
+
 int PrepareDirectoryElevated(const std::filesystem::path& dir) {
   std::error_code ec;
   std::filesystem::create_directories(dir, ec);

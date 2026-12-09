@@ -271,12 +271,17 @@ void PlayGame(Ui& ui) {
     return;
   }
   std::string config_error;
-  WriteGameConfig(ui.layout, ui.settings.iso, config_error);  // garde dirt2.toml à jour pour un lancement direct
+  // Garde dirt2.toml à jour pour un lancement direct, et recopie les anciennes sauvegardes.
+  if (!WriteGameConfig(ui.layout, ui.settings.iso, config_error)) {
+    ui.message = config_error;  // sans les sauvegardes recopiées, le jeu repartirait de zéro
+    return;
+  }
   const std::wstring root = L"--title.game_root=" + ui.settings.iso.wstring();
   std::error_code ec;
   fs::create_directories(ui.layout.cache, ec);
   const std::wstring cache = L"--app.cache_root=" + ui.layout.cache.wstring();
-  if (!LaunchDetached({(ui.layout.game / "dirt2.exe").wstring(), root, cache}, ui.layout.game)) {
+  const std::wstring saves = L"--app.user_root=" + ui.layout.saves.wstring();
+  if (!LaunchDetached({(ui.layout.game / "dirt2.exe").wstring(), root, cache, saves}, ui.layout.game)) {
     ui.message = "Impossible de lancer le jeu.";
     return;
   }
@@ -288,6 +293,7 @@ void PageHome(Ui& ui) {
   ImGui::TextColored(kDim, "ISO : %s", Narrow(ui.settings.iso.wstring()).c_str());
   ImGui::TextColored(kDim, "Jeu : %s", Narrow(ui.layout.game.wstring()).c_str());
   ImGui::TextColored(kDim, "Cache : %s", Narrow(ui.layout.cache.wstring()).c_str());
+  ImGui::TextColored(kDim, "Sauvegardes : %s", Narrow(ui.layout.saves.wstring()).c_str());
   const std::string kit = ui.builder->KitVersion();
   if (!ui.settings.kit_built.empty() && ui.settings.kit_built != kit) {
     ImGui::Spacing();
@@ -716,7 +722,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   Ui ui;
   ui.hwnd = hwnd;
   ui.root = ExecutableDirectory();
-  ui.layout = Layout::From(ui.root, Settings::Load(ui.root / "DiRT2Recomp.cfg"));
+  ui.layout = Layout::From(ui.root, Settings::Load(Layout::ConfigFile(ui.root)));
   wchar_t windows[MAX_PATH] = L"C:\\Windows";
   GetWindowsDirectoryW(windows, MAX_PATH);
   const fs::path fonts = fs::path(windows) / "Fonts";

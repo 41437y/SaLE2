@@ -28,7 +28,9 @@ struct Settings {
 };
 
 // Disposition des dossiers. Le kit (à côté de l'exe) n'est jamais modifié.
-//   <jeu>\\dirt2.exe, DLL, user\\ (sauvegardes)   le jeu installé
+//   <jeu>\\dirt2.exe, DLL                         le jeu installé
+//   <Parties enregistrées>\\DiRT2 Recomp          sauvegardes, hors du dossier du jeu et du kit
+//   %APPDATA%\\DiRT2 Recomp\\DiRT2Recomp.cfg      choix du joueur, conservés d'un kit à l'autre
 //   <jeu>\\construction\\msvc                     CRT + SDK Windows (xwin)
 //   <jeu>\\construction\\project                  projet, default.xex extrait, code recompilé
 //   <jeu>\\construction\\objets                   objets de compilation
@@ -38,11 +40,16 @@ struct Layout {
   std::filesystem::path root;
   std::filesystem::path kit, kit_project, sdk, llvm, cmake, ninja, xwin, redist;
   std::filesystem::path game, work, msvc, project, build, dlss;
-  std::filesystem::path cache;
+  std::filesystem::path cache, saves;
   std::filesystem::path config_file, log_file;
 
   static std::filesystem::path DefaultGameDir(const std::filesystem::path& root);
   static std::filesystem::path DefaultCacheDir(const std::filesystem::path& root);
+  // Sauvegardes : Parties enregistrées\\DiRT2 Recomp, sinon <jeu>\\user (emplacement d'avant 0.2.3).
+  static std::filesystem::path SavesDir(const std::filesystem::path& game);
+  // Fichier des choix du joueur, hors du kit : un nouveau kit les retrouve. Au premier lancement
+  // d'un kit qui le gère, l'ancien DiRT2Recomp.cfg à côté de l'exe y est recopié.
+  static std::filesystem::path ConfigFile(const std::filesystem::path& root);
   static Layout From(const std::filesystem::path& root, const Settings& settings);
   bool KitPresent(std::string& missing) const;
   bool MsvcPresent() const;
@@ -53,8 +60,10 @@ struct Layout {
   bool DlssInstalled() const;
 };
 
-// Écrit l'ISO et le cache dans <jeu>\\dirt2.toml (fichier de configuration du jeu), pour que
-// dirt2.exe fonctionne aussi lancé directement. Les autres réglages du fichier sont conservés.
+// Écrit l'ISO, le cache et le dossier des sauvegardes dans <jeu>\\dirt2.toml (fichier de
+// configuration du jeu), pour que dirt2.exe fonctionne aussi lancé directement. Les autres réglages
+// du fichier sont conservés. Recopie d'abord les sauvegardes de <jeu>\\user si le nouveau dossier
+// n'en a pas encore (l'ancien dossier reste intact).
 bool WriteGameConfig(const Layout& layout, const std::filesystem::path& iso, std::string& error);
 
 enum class StepId { kExtract, kMsvc, kDlss, kConfigure, kCompile, kInstall, kCount };
