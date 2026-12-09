@@ -592,8 +592,8 @@ class MenuDialog final : public rex::ui::DialogBase {
     ChoiceRow("Limite d'images", "##frame_limit", kFrameLimits, "gpu.frame_limit");
     CheckRow("Taux variable (G-Sync / FreeSync)", "##tearing", "gpu.d3d12.allow_tearing",
              "Autorise le déchirement et le VRR quand la synchro verticale est coupée.");
-    Note("Le jeu tourne à 30 images/s comme sur Xbox 360 : le 60 images/s arrivera avec la "
-         "phase 3.");
+    Note("Le jeu n'est plus bloqué à 30 images/s comme sur Xbox 360 : la limite ci-dessus "
+         "fixe le maximum. Le compteur montre les images réellement affichées.");
   }
 
   void DrawLanguage() {

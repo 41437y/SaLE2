@@ -28,7 +28,7 @@ dirt2.exe --title.game_root=<ISO> --log.categories.kernel=debug --log.categories
 
 ## Résolus
 
-### Décor lointain qui « clignote » (bâtiments au mauvais éclairage) — corrigé après v0.2.1
+### Décor lointain qui « clignote » (bâtiments au mauvais éclairage) — corrigé en v0.2.2
 
 Signalé par des testeurs depuis la v0.2.0 : des bâtiments du fond semblaient apparaître et
 disparaître. Une vidéo image par image a montré qu'ils changeaient d'aspect (façades claires et
