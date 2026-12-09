@@ -1,0 +1,37 @@
+# dirt2 - ReXGlue Recompiled Project
+#
+# The SDK package provides rexglue_project and the rexglue_setup_* functions.
+
+cmake_minimum_required(VERSION 3.25)
+project(dirt2 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Par défaut, construire le SDK depuis le sous-module du dépôt.
+if (NOT REXSDK_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rexglue-sdk/CMakeLists.txt")
+  set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rexglue-sdk")
+endif ()
+
+if (REXSDK_DIR)
+  add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
+else ()
+  find_package(rexglue 0.13.1 REQUIRED CONFIG)
+endif ()
+rexglue_project(dirt2 OUTPUT_DIR generated/default)
+
+# Host sources. src/main.cpp stays on the executable.
+set(DIRT2_HOST_SOURCES src/dirt2_hooks.cpp)
+
+# OBJECT and never STATIC, an archive drops the REX_EXPORT symbols.
+add_library(dirt2_common OBJECT ${DIRT2_HOST_SOURCES})
+rexglue_setup_host_library(dirt2_common)
+
+if (WIN32)
+  add_executable(dirt2 WIN32 src/main.cpp)
+else ()
+  add_executable(dirt2 src/main.cpp)
+endif ()
+
+rexglue_setup_target(dirt2)
+target_link_libraries(dirt2 PRIVATE dirt2_common)

@@ -28,4 +28,15 @@ git clone --recursive https://github.com/41437y/dirt2recomp
 
 ## État
 
-Phase 0 — analyse du `default.xex` (en cours).
+Phase 0 terminée (voir [docs/phase0-analyse.md](docs/phase0-analyse.md)). Phase 1 : démarrage jusqu'au menu.
+
+## Compiler (Windows)
+
+1. Visual Studio 2026 avec « Développement Desktop en C++ » et « Compilateur C++ Clang pour Windows ».
+2. Copier les fichiers extraits du jeu (dont `default.xex`) dans `assets/` (ignoré par git).
+3. Depuis une Developer PowerShell x64 :
+   ```
+   cmake --preset win-amd64
+   cmake --build --preset win-amd64-release
+   ```
+4. Lancer : `out\build\win-amd64\Release\dirt2.exe --title.game_root=assets`
