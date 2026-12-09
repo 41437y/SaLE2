@@ -10,7 +10,7 @@ Navigation à la manette : croix ou stick gauche pour se déplacer, **A** pour v
 | Onglet | Réglages | Prise d'effet |
 |---|---|---|
 | Affichage | Plein écran / exclusif / fenêtré, taille de fenêtre, résolution de rendu (1x d'origine à 4x), bandes noires | Immédiate, sauf la résolution de rendu (relance) |
-| Upscaling | Bilinéaire / CAS / FSR 1, netteté, passes FSR | Immédiate |
+| Upscaling | Bilinéaire / CAS / FSR 1, netteté, passes FSR ; NVIDIA DLSS (Désactivé / DLAA), proposé seulement si `gpu.d3d12.dlss_status` vaut `available`, avec la mention des marques NVIDIA | Immédiate |
 | Performances | Compteur d'images, synchro verticale, limite d'images, VRR | Immédiate |
 | Langue | Automatique (Windows), français, anglais, allemand, espagnol, italien | Au prochain lancement |
 

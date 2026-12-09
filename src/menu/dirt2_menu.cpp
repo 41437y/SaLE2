@@ -118,6 +118,11 @@ constexpr std::array kEffects = {
     Choice{"AMD FidelityFX FSR 1", "fsr"},
 };
 
+constexpr std::array kDlssModes = {
+    Choice{"Désactivé", "off"},
+    Choice{"DLAA (anticrénelage, résolution native)", "dlaa"},
+};
+
 constexpr std::array kFrameLimits = {
     Choice{"Aucune", "0"},     Choice{"30 images/s", "30"},   Choice{"60 images/s", "60"},
     Choice{"120 images/s", "120"}, Choice{"144 images/s", "144"}, Choice{"165 images/s", "165"},
@@ -535,6 +540,8 @@ class MenuDialog final : public rex::ui::DialogBase {
       }
     }
 
+    DrawDlss();
+
     const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
     const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
     const float screen_h = io.DisplaySize.y * io.DisplayFramebufferScale.y;
@@ -547,6 +554,31 @@ class MenuDialog final : public rex::ui::DialogBase {
                        "CAS ne fera qu'accentuer la netteté. Baissez la résolution de rendu "
                        "(onglet Affichage) pour profiter de FSR.",
                        render_h, screen_h));
+    }
+  }
+
+  // DLSS n'est proposé que là où il fonctionne : le pilote D3D12 écrit gpu.d3d12.dlss_status.
+  void DrawDlss() {
+    Section("NVIDIA DLSS");
+    const std::string status = Get("gpu.d3d12.dlss_status");
+    if (status == "available") {
+      ChoiceRow("DLSS", "##dlss", kDlssModes, "gpu.d3d12.dlss",
+                "S'applique tout de suite. DLAA lisse les bords à la résolution de rendu, avec "
+                "l'intelligence artificielle de NVIDIA.");
+    } else if (status == "needs_driver") {
+      Note("DLSS : votre carte NVIDIA le permet, mais son pilote est trop ancien. Mettez à jour le "
+           "pilote NVIDIA pour l'activer.");
+    } else if (status == "not_built") {
+      Note("DLSS : cette version a été compilée sans le SDK NVIDIA DLSS "
+           "(tools\\dlss\\get-dlss.ps1, puis recompiler).");
+    } else if (status == "unavailable") {
+      Note("DLSS : demande une carte NVIDIA GeForce RTX.");
+    } else {
+      Note("DLSS : demande le rendu Direct3D 12.");
+    }
+    if (status == "available" || status == "needs_driver") {
+      Note("Utilise NVIDIA DLSS. NVIDIA, GeForce RTX et DLSS sont des marques de NVIDIA "
+           "Corporation.");
     }
   }
 
