@@ -12,7 +12,7 @@ body:
     attributes:
       label: Version
       description: Nom du .zip téléchargé, ou ligne « Commit » de kit\VERSION.txt.
-      placeholder: DiRT2Recomp-Builder-20261209-1885d7c
+      placeholder: DiRT2Recomp-Builder-20261209-933f89f
     validations:
       required: true
   - type: dropdown

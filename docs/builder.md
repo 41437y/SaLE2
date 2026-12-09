@@ -111,7 +111,7 @@ Compile le SDK et l'installe, compile `DiRT2Recomp.exe`, assemble et compresse
 
 ### Résultat (2026-12-09)
 
-Kit `ce39a39` + correctif `6673051`, sur le PC de développement : parcours complet réussi (dossiers, ISO
+Kit de développement, sur le PC de développement : parcours complet réussi (dossiers, ISO
 reconnu, licence, téléchargement Microsoft, construction en **3 min 01 s**, JOUER). `dirt2.exe` se lance aussi
 directement depuis le dossier du jeu grâce à `dirt2.toml`.
 
@@ -137,7 +137,9 @@ Points examinés et décisions :
 Le joueur voit le lien vers la licence de Microsoft et doit l'accepter avant tout téléchargement ; xwin
 n'est lancé qu'ensuite.
 
-## Étapes suivantes
+Test chez un autre joueur (AMD Radeon RX 7800 XT, manette PS4) : réussi.
 
-3. Test chez un autre joueur.
-5. Passage du dépôt en public et version 0.1 (zip du kit en téléchargement).
+## Version publique
+
+`v0.1.0` publiée le 2026-12-09 (pré-version) : kit `DiRT2Recomp-Builder-20261209-933f89f.zip`,
+SHA-256 `fda79fb9cf44c66f2780124069ac7578372df546ba7aa0a27d1303cea58c466e`.
