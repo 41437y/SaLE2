@@ -6,6 +6,7 @@
 #include <regex>
 #include <sstream>
 
+#include "core/sha1.h"
 #include "win/process.h"
 
 namespace fs = std::filesystem;
@@ -14,7 +15,8 @@ namespace builder {
 namespace {
 
 constexpr std::size_t kMaxLogLines = 2000;
-constexpr unsigned long long kRequiredFreeBytes = 6ull * 1024 * 1024 * 1024;
+constexpr unsigned long long kGameFreeBytes = 6ull * 1024 * 1024 * 1024;   // jeu + construction
+constexpr unsigned long long kCacheFreeBytes = 1ull * 1024 * 1024 * 1024;  // fichiers temporaires du jeu
 const wchar_t* kMicrosoftManifests[] = {L"18", L"17"};
 
 double Now() {
@@ -69,27 +71,38 @@ const char* StepTitle(StepId id) {
   }
 }
 
-Layout Layout::From(const fs::path& root) {
+fs::path Layout::DefaultGameDir(const fs::path& root) {
+  return root / "game";
+}
+
+fs::path Layout::DefaultCacheDir(const fs::path& root) {
+  return root / "cache";
+}
+
+Layout Layout::From(const fs::path& root, const Settings& settings) {
   Layout l;
   l.root = root;
   l.kit = root / "kit";
-  l.project = l.kit / "project";
+  l.kit_project = l.kit / "project";
   l.sdk = l.kit / "sdk";
   l.llvm = l.kit / "tools" / "llvm";
   l.cmake = l.kit / "tools" / "cmake";
   l.ninja = l.kit / "tools" / "ninja";
   l.xwin = l.kit / "tools" / "xwin";
-  l.data = root / "data";
-  l.msvc = l.data / "msvc";
-  l.build = l.data / "build";
-  l.game = root / "game";
+  l.redist = l.kit / "redist";
+  l.game = settings.game_dir.empty() ? DefaultGameDir(root) : settings.game_dir;
+  l.work = l.game / "construction";
+  l.msvc = l.work / "msvc";
+  l.project = l.work / "project";
+  l.build = l.work / "objets";
+  l.cache = settings.cache_dir.empty() ? DefaultCacheDir(root) : settings.cache_dir;
   l.config_file = root / "DiRT2Recomp.cfg";
-  l.log_file = root / "data" / "builder.log";
+  l.log_file = l.work / "builder.log";
   return l;
 }
 
 bool Layout::KitPresent(std::string& missing) const {
-  const fs::path required[] = {project / "CMakeLists.txt", project / "dirt2_manifest.toml",
+  const fs::path required[] = {kit_project / "CMakeLists.txt", kit_project / "dirt2_manifest.toml",
                                sdk / "bin" / "rexglue.exe", llvm / "bin" / "clang++.exe",
                                llvm / "bin" / "lld-link.exe", cmake / "bin" / "cmake.exe",
                                ninja / "ninja.exe", xwin / "xwin.exe"};
@@ -121,6 +134,9 @@ Settings Settings::Load(const fs::path& file) {
     if (eq == std::string::npos) continue;
     const std::string k = line.substr(0, eq), v = line.substr(eq + 1);
     if (k == "iso") s.iso = fs::path(Widen(v));
+    if (k == "game_dir") s.game_dir = fs::path(Widen(v));
+    if (k == "cache_dir") s.cache_dir = fs::path(Widen(v));
+    if (k == "clean_after") s.clean_after = (v == "1");
     if (k == "sha1") s.sha1 = v;
     if (k == "kit_built") s.kit_built = v;
   }
@@ -130,6 +146,9 @@ Settings Settings::Load(const fs::path& file) {
 void Settings::Save(const fs::path& file) const {
   std::ofstream out(file, std::ios::binary | std::ios::trunc);
   out << "iso=" << Narrow(iso.wstring()) << "\n";
+  out << "game_dir=" << Narrow(game_dir.wstring()) << "\n";
+  out << "cache_dir=" << Narrow(cache_dir.wstring()) << "\n";
+  out << "clean_after=" << (clean_after ? "1" : "0") << "\n";
   out << "sha1=" << sha1 << "\n";
   out << "kit_built=" << kit_built << "\n";
 }
@@ -154,9 +173,10 @@ std::string Builder::KitVersion() const {
   return version.empty() ? "inconnue" : version;
 }
 
-void Builder::Start(const IsoCheck& iso_check, const fs::path& iso) {
+void Builder::Start(const IsoCheck& iso_check, const Settings& settings) {
   if (running_) return;
   if (worker_.joinable()) worker_.join();
+  layout_ = Layout::From(layout_.root, settings);
   {
     std::lock_guard lock(mutex_);
     snap_ = Snapshot{};
@@ -165,7 +185,7 @@ void Builder::Start(const IsoCheck& iso_check, const fs::path& iso) {
   }
   cancel_ = false;
   running_ = true;
-  worker_ = std::thread(&Builder::Run, this, iso_check.xex, iso, iso_check.game.sha1);
+  worker_ = std::thread(&Builder::Run, this, iso_check.xex, settings);
 }
 
 Builder::Snapshot Builder::GetSnapshot() const {
@@ -234,11 +254,13 @@ bool Builder::RunTool(const std::vector<std::wstring>& args, const fs::path& cwd
   return true;
 }
 
-void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1) {
+void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
   const Layout& l = layout_;
+  const std::string sha1 = Sha1::HexOf(xex);
   std::error_code ec;
-  fs::create_directories(l.data, ec);
+  fs::create_directories(l.work, ec);
   Log("=== DiRT 2 Recomp — construction (kit " + KitVersion() + ") ===");
+  Log("Jeu : " + Slashes(l.game) + " ; cache : " + Slashes(l.cache));
 
   auto finish = [&](bool ok) {
     std::lock_guard lock(mutex_);
@@ -260,14 +282,32 @@ void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1)
     Fail("Fichier du kit manquant : " + missing + ". Décompresse à nouveau tout le .zip.");
     return finish(false);
   }
-  if (FreeSpace(l.root) < kRequiredFreeBytes) {
-    Fail("Il faut au moins 6 Go d'espace libre sur ce disque.");
+  for (const auto& [dir, label] : {std::pair{l.game, "du jeu"}, std::pair{l.cache, "du cache"}}) {
+    fs::create_directories(dir, ec);
+    if (!IsWritable(dir)) {
+      Fail(std::string("Impossible d'écrire dans le dossier ") + label + " : " + Slashes(dir) +
+           ". Choisis-en un autre (pas dans C:\\Program Files).");
+      return finish(false);
+    }
+  }
+  if (!l.GamePresent() && FreeSpace(l.game) < kGameFreeBytes) {
+    Fail("Il faut au moins 6 Go d'espace libre pour le dossier du jeu (construction comprise).");
+    return finish(false);
+  }
+  if (FreeSpace(l.cache) < kCacheFreeBytes) {
+    Fail("Il faut au moins 1 Go d'espace libre pour le dossier du cache.");
     return finish(false);
   }
 
-  // 1. default.xex, lu dans l'ISO, pour la recompilation.
+  // 1. Copie de travail du projet (le kit reste intact) et default.xex lu dans l'ISO.
   SetStep(StepId::kExtract, StepState::kRunning);
   {
+    fs::create_directories(l.project, ec);
+    fs::copy(l.kit_project, l.project, fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+      Fail("Copie du projet impossible : " + ec.message());
+      return finish(false);
+    }
     const fs::path dest = l.project / "assets" / "default.xex";
     fs::create_directories(dest.parent_path(), ec);
     std::ofstream out(dest, std::ios::binary | std::ios::trunc);
@@ -294,7 +334,7 @@ void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1)
       ok = RunTool({(l.xwin / "xwin.exe").wstring(), L"--accept-license", L"--manifest-version", manifest, L"--temp",
                     L"splat", L"--output", l.msvc.wstring(), L"--use-winsysroot-style",
                     L"--preserve-ms-arch-notation", L"--disable-symlinks"},
-                   l.data, false);
+                   l.work, false);
       if (ok || cancel_) break;
       Log("Nouvel essai avec une autre version des bibliothèques…");
       std::lock_guard lock(mutex_);
@@ -318,7 +358,9 @@ void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1)
   SetStep(StepId::kConfigure, StepState::kRunning);
   SetStatus("Configuration…", -1.0f);
   {
-    const std::string sysroot = "-Xmicrosoft-windows-sys-root " + Slashes(ShortPath(l.msvc));
+    std::string root_path = Slashes(ShortPath(l.msvc));
+    if (root_path.find(' ') != std::string::npos) root_path = "\"" + root_path + "\"";
+    const std::string sysroot = "-Xmicrosoft-windows-sys-root " + root_path;
     const std::string link = sysroot + " -fuse-ld=lld";
     const fs::path bin = l.llvm / "bin";
     std::vector<std::wstring> args = {
@@ -394,7 +436,7 @@ void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1)
       }
     }
     // Runtime Visual C++ fourni avec le kit, à côté du jeu.
-    for (const auto& e : fs::directory_iterator(l.kit / "redist", ec)) {
+    for (const auto& e : fs::directory_iterator(l.redist, ec)) {
       if (e.path().extension() == ".dll") {
         fs::copy_file(e.path(), l.game / e.path().filename(), fs::copy_options::overwrite_existing, ec);
         if (!ec) ++copied;
@@ -404,11 +446,15 @@ void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1)
   }
   SetStep(StepId::kInstall, StepState::kDone);
 
-  Settings s = Settings::Load(l.config_file);
-  s.iso = iso;
-  s.sha1 = sha1;
-  s.kit_built = KitVersion();
-  s.Save(l.config_file);
+  if (settings.clean_after) {
+    // Les bibliothèques Microsoft restent : la prochaine construction n'aura pas à les retélécharger.
+    fs::remove_all(l.build, ec);
+    fs::remove_all(l.project / "generated", ec);
+    Log("Objets de compilation effacés.");
+  }
+  settings.sha1 = sha1;
+  settings.kit_built = KitVersion();
+  settings.Save(l.config_file);
   Log("Construction terminée.");
   finish(true);
 }

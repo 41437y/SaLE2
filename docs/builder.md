@@ -58,12 +58,23 @@ kit/redist/                runtime Visual C++ (déploiement local)
 kit/tools/llvm/            clang, clang++, lld-link, llvm-rc, llvm-ar + lib/clang (en-têtes)
 kit/tools/cmake/, ninja/, xwin/
 ```
-Créés chez le joueur : `data/msvc` (CRT + SDK Windows via xwin), `data/build`, `data/builder.log`,
-`kit/project/assets/default.xex` (extrait de son ISO), `kit/project/generated/`, `game/` (le jeu,
-ses sauvegardes dans `game/user`), `DiRT2Recomp.cfg` (chemin de l'ISO, version construite).
+Le kit n'est jamais modifié. Chez le joueur, deux dossiers qu'il choisit au premier lancement :
+
+```
+<dossier du jeu>\                       dirt2.exe, DLL, user\ (sauvegardes), logs\
+<dossier du jeu>\construction\msvc       CRT + SDK Windows (xwin)
+<dossier du jeu>\construction\project    copie du projet, assets\default.xex (extrait de l'ISO), generated\
+<dossier du jeu>\construction\objets     objets de compilation (effaçables après coup, option)
+<dossier du jeu>\construction\builder.log
+<dossier du cache>\                     fichiers temporaires du jeu en marche (--app.cache_root : shaders ;
+                                         plus tard la partition cache: des ralentis)
+DiRT2Recomp.cfg (à côté de l'exe)        ISO, dossiers, option de nettoyage, version construite
+```
 
 ### Déroulement
 
+0. **Dossiers** (premier lancement, puis bouton « Dossiers… ») : dossier du jeu et du cache, espace
+   libre affiché, avertissement si le chemin contient des accents.
 1. **ISO** : lecture GDFX (ISO complète XGD1/2/3 ou réduite), extraction de `default.xex` en mémoire,
    contrôle du Title ID `434D0819` et de l'empreinte SHA-1 (versions connues dans
    `builder/src/core/game_check.h`). Version inconnue : avertissement, le joueur peut continuer.
@@ -74,8 +85,9 @@ ses sauvegardes dans `game/user`), `DiRT2Recomp.cfg` (chemin de l'ISO, version c
    `data/msvc`, `CMAKE_PREFIX_PATH` vers `kit/sdk`. Environnement purgé de Visual Studio.
 5. **Compilation** : recompilation du XEX par `rexglue` puis compilation ; progression lue dans la
    sortie de Ninja (`[n/total]`). Annulation : tous les processus sont dans un job Windows.
-6. **Installation** : exe, DLL, `gamecontrollerdb.txt` et runtime Visual C++ copiés dans `game/`.
-7. **Jouer** : `game/dirt2.exe --title.game_root=<ISO>`.
+6. **Installation** : exe, DLL, `gamecontrollerdb.txt` et runtime Visual C++ copiés à la racine du
+   dossier du jeu ; option : effacement des objets de compilation (les bibliothèques Microsoft restent).
+7. **Jouer** : `<jeu>\dirt2.exe --title.game_root=<ISO> --app.cache_root=<cache>`.
 
 ### Créer le kit (mainteneur)
 

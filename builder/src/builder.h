@@ -13,28 +13,38 @@
 
 namespace builder {
 
-// Disposition des dossiers, relative au dossier de DiRT2Recomp.exe.
-struct Layout {
-  std::filesystem::path root;
-  std::filesystem::path kit, project, sdk, llvm, cmake, ninja, xwin;
-  std::filesystem::path data, msvc, build;
-  std::filesystem::path game;
-  std::filesystem::path config_file, log_file;
-
-  static Layout From(const std::filesystem::path& root);
-  bool KitPresent(std::string& missing) const;
-  bool MsvcPresent() const;
-  bool GamePresent() const;
-};
-
-// Réglages mémorisés entre deux lancements.
+// Réglages mémorisés entre deux lancements (DiRT2Recomp.cfg, à côté de l'exe).
 struct Settings {
   std::filesystem::path iso;
-  std::string sha1;       // empreinte du default.xex construit
-  std::string kit_built;  // version du kit qui a construit game/
+  std::filesystem::path game_dir;   // vide : <dossier de l'exe>\game
+  std::filesystem::path cache_dir;  // vide : <dossier de l'exe>\data
+  bool clean_after = false;         // effacer les fichiers de compilation après une construction réussie
+  std::string sha1;                 // empreinte du default.xex construit
+  std::string kit_built;            // version du kit qui a construit le jeu
 
   static Settings Load(const std::filesystem::path& file);
   void Save(const std::filesystem::path& file) const;
+};
+
+// Disposition des dossiers. Le kit (à côté de l'exe) n'est jamais modifié.
+//   <jeu>\\dirt2.exe, DLL, user\\ (sauvegardes)   le jeu installé
+//   <jeu>\\construction\\msvc                     CRT + SDK Windows (xwin)
+//   <jeu>\\construction\\project                  projet, default.xex extrait, code recompilé
+//   <jeu>\\construction\\objets                   objets de compilation
+//   <cache>                                     fichiers temporaires du jeu en marche
+struct Layout {
+  std::filesystem::path root;
+  std::filesystem::path kit, kit_project, sdk, llvm, cmake, ninja, xwin, redist;
+  std::filesystem::path game, work, msvc, project, build;
+  std::filesystem::path cache;
+  std::filesystem::path config_file, log_file;
+
+  static std::filesystem::path DefaultGameDir(const std::filesystem::path& root);
+  static std::filesystem::path DefaultCacheDir(const std::filesystem::path& root);
+  static Layout From(const std::filesystem::path& root, const Settings& settings);
+  bool KitPresent(std::string& missing) const;
+  bool MsvcPresent() const;
+  bool GamePresent() const;
 };
 
 enum class StepId { kExtract, kMsvc, kConfigure, kCompile, kInstall, kCount };
@@ -52,7 +62,7 @@ class Builder {
   std::string KitVersion() const;
 
   // Démarre la construction. L'interface ne l'appelle qu'après acceptation de la licence Microsoft.
-  void Start(const IsoCheck& iso_check, const std::filesystem::path& iso);
+  void Start(const IsoCheck& iso_check, const Settings& settings);
   void Cancel() { cancel_ = true; }
   bool Running() const { return running_; }
 
@@ -71,7 +81,7 @@ class Builder {
   Snapshot GetSnapshot() const;
 
  private:
-  void Run(std::vector<std::uint8_t> xex, std::filesystem::path iso, std::string sha1);
+  void Run(std::vector<std::uint8_t> xex, Settings settings);
   bool RunTool(const std::vector<std::wstring>& args, const std::filesystem::path& cwd, bool parse_ninja);
   void SetStep(StepId id, StepState state);
   void SetStatus(const std::string& text, float progress);

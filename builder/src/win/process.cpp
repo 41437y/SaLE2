@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 
 #include <algorithm>
 #include <cwchar>
@@ -216,9 +217,62 @@ std::filesystem::path AskForIso(void* owner_hwnd) {
   return file;
 }
 
+std::filesystem::path AskForFolder(void* owner_hwnd, const std::wstring& title,
+                                   const std::filesystem::path& initial) {
+  std::filesystem::path result;
+  IFileOpenDialog* dialog = nullptr;
+  if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+    return result;
+  }
+  DWORD options = 0;
+  dialog->GetOptions(&options);
+  dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+  dialog->SetTitle(title.c_str());
+  // Ouvre sur le dossier existant le plus proche du chemin actuel.
+  std::filesystem::path start = initial;
+  std::error_code ec;
+  while (!start.empty() && !std::filesystem::is_directory(start, ec) && start.has_parent_path() &&
+         start.parent_path() != start) {
+    start = start.parent_path();
+  }
+  IShellItem* folder = nullptr;
+  if (!start.empty() &&
+      SUCCEEDED(SHCreateItemFromParsingName(start.wstring().c_str(), nullptr, IID_PPV_ARGS(&folder)))) {
+    dialog->SetFolder(folder);
+    folder->Release();
+  }
+  if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner_hwnd)))) {
+    IShellItem* item = nullptr;
+    if (SUCCEEDED(dialog->GetResult(&item))) {
+      PWSTR path = nullptr;
+      if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+        result = path;
+        CoTaskMemFree(path);
+      }
+      item->Release();
+    }
+  }
+  dialog->Release();
+  return result;
+}
+
+bool IsWritable(const std::filesystem::path& dir) {
+  const std::filesystem::path probe = dir / L".dirt2recomp_ecriture.tmp";
+  HANDLE h = CreateFileW(probe.wstring().c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                         FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+  if (h == INVALID_HANDLE_VALUE) return false;
+  CloseHandle(h);
+  return true;
+}
+
 unsigned long long FreeSpace(const std::filesystem::path& p) {
   ULARGE_INTEGER free{};
-  if (!GetDiskFreeSpaceExW(p.wstring().c_str(), &free, nullptr, nullptr)) return 0;
+  std::filesystem::path q = p;
+  std::error_code ec;
+  while (!q.empty() && !std::filesystem::exists(q, ec) && q.has_parent_path() && q.parent_path() != q) {
+    q = q.parent_path();
+  }
+  if (!GetDiskFreeSpaceExW(q.wstring().c_str(), &free, nullptr, nullptr)) return 0;
   return free.QuadPart;
 }
 

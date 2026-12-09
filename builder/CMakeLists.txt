@@ -29,4 +29,4 @@ add_executable(dirt2_builder WIN32
 set_target_properties(dirt2_builder PROPERTIES OUTPUT_NAME "DiRT2Recomp")
 target_include_directories(dirt2_builder PRIVATE src ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 target_compile_definitions(dirt2_builder PRIVATE UNICODE _UNICODE IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
-target_link_libraries(dirt2_builder PRIVATE d3d11 dxgi d3dcompiler comdlg32 shell32 ole32 dwmapi)
+target_link_libraries(dirt2_builder PRIVATE d3d11 dxgi d3dcompiler comdlg32 shell32 ole32 uuid dwmapi)

@@ -17,11 +17,15 @@ INSTALLER
 1. Décompresse tout le .zip dans un dossier de ton choix, par exemple C:\Jeux\DiRT2Recomp
    (pas dans C:\Program Files).
 2. Lance DiRT2Recomp.exe.
-3. Choisis ton ISO. Le programme vérifie que c'est bien DiRT 2 et reconnaît sa version.
-4. Accepte la licence de Microsoft : les bibliothèques nécessaires à la compilation sont
+3. Choisis où installer :
+   - le dossier du jeu : le jeu, tes sauvegardes et ce qui sert à le construire (6 Go) ;
+   - le dossier du cache : les fichiers temporaires du jeu pendant qu'il tourne.
+   Évite les chemins avec accents (par exemple C:\Jeux\DiRT2).
+4. Choisis ton ISO. Le programme vérifie que c'est bien DiRT 2 et reconnaît sa version.
+5. Accepte la licence de Microsoft : les bibliothèques nécessaires à la compilation sont
    téléchargées depuis les serveurs de Microsoft (environ 1,5 Go, une seule fois).
-5. La construction prend 10 à 30 minutes selon ton processeur.
-6. Clique sur JOUER.
+6. La construction prend 10 à 30 minutes selon ton processeur.
+7. Clique sur JOUER.
 
 Ensuite, DiRT2Recomp.exe sert de lanceur : il ouvre directement l'écran JOUER.
 
@@ -31,13 +35,13 @@ puis « Exécuter quand même ».
 
 TES SAUVEGARDES
 ---------------
-Elles sont dans game\user. Garde ce dossier si tu réinstalles.
+Elles sont dans le dossier user du dossier du jeu. Garde-le si tu réinstalles.
 
 
 EN CAS DE PROBLÈME
 ------------------
-- Construction : le journal est dans data\builder.log (bouton « Ouvrir le journal »).
-- Jeu : le dernier fichier de game\logs.
+- Construction : construction\builder.log dans le dossier du jeu (bouton « Ouvrir le journal »).
+- Jeu : le dernier fichier du dossier logs, dans le dossier du jeu.
 
 
 LICENCES

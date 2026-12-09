@@ -115,10 +115,11 @@ const ImVec4 kBad(0.92f, 0.33f, 0.30f, 1.0f);
 const ImVec4 kDim(0.62f, 0.64f, 0.68f, 1.0f);
 constexpr const wchar_t* kLicenseUrl = L"https://go.microsoft.com/fwlink/?LinkId=2086102";
 
-enum class Page { kHome, kIso, kLicense, kBuild };
+enum class Page { kHome, kFolders, kIso, kLicense, kBuild };
 
 struct Ui {
   HWND hwnd = nullptr;
+  fs::path root;
   Layout layout;
   Builder* builder = nullptr;
   Settings settings;
@@ -144,6 +145,19 @@ std::string FormatDuration(double s) {
     std::snprintf(buf, sizeof buf, "%d min %02d s", total / 60, total % 60);
   }
   return buf;
+}
+
+std::string FormatBytes(unsigned long long b) {
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "%.1f Go", double(b) / (1024.0 * 1024 * 1024));
+  return buf;
+}
+
+bool HasNonAscii(const fs::path& p) {
+  for (wchar_t c : p.wstring()) {
+    if (c > 127) return true;
+  }
+  return false;
 }
 
 void Title(Ui& ui, const char* text) {
@@ -213,11 +227,13 @@ void StepMarker(StepState state, float t) {
 }
 
 void StartBuild(Ui& ui) {
-  ui.builder->Start(*ui.check, ui.iso);
+  ui.settings.iso = ui.iso;
+  ui.builder->Start(*ui.check, ui.settings);
   ui.page = Page::kBuild;
 }
 
 void GoAfterIso(Ui& ui) {
+  ui.layout = Layout::From(ui.root, ui.settings);
   ui.page = ui.layout.MsvcPresent() ? Page::kBuild : Page::kLicense;
   if (ui.page == Page::kBuild) StartBuild(ui);
 }
@@ -229,7 +245,10 @@ void PlayGame(Ui& ui) {
     return;
   }
   const std::wstring root = L"--title.game_root=" + ui.settings.iso.wstring();
-  if (!LaunchDetached({(ui.layout.game / "dirt2.exe").wstring(), root}, ui.layout.game)) {
+  std::error_code ec;
+  fs::create_directories(ui.layout.cache, ec);
+  const std::wstring cache = L"--app.cache_root=" + ui.layout.cache.wstring();
+  if (!LaunchDetached({(ui.layout.game / "dirt2.exe").wstring(), root, cache}, ui.layout.game)) {
     ui.message = "Impossible de lancer le jeu.";
     return;
   }
@@ -239,6 +258,8 @@ void PlayGame(Ui& ui) {
 void PageHome(Ui& ui) {
   Title(ui, "Prêt à jouer");
   ImGui::TextColored(kDim, "ISO : %s", Narrow(ui.settings.iso.wstring()).c_str());
+  ImGui::TextColored(kDim, "Jeu : %s", Narrow(ui.layout.game.wstring()).c_str());
+  ImGui::TextColored(kDim, "Cache : %s", Narrow(ui.layout.cache.wstring()).c_str());
   const std::string kit = ui.builder->KitVersion();
   if (!ui.settings.kit_built.empty() && ui.settings.kit_built != kit) {
     ImGui::Spacing();
@@ -268,7 +289,67 @@ void PageHome(Ui& ui) {
     ui.page = Page::kIso;
   }
   ImGui::SameLine();
-  if (ImGui::Button("Dossier du jeu")) OpenWithShell(ui.layout.game.wstring());
+  if (ImGui::Button("Dossiers…")) ui.page = Page::kFolders;
+  ImGui::SameLine();
+  if (ImGui::Button("Ouvrir le dossier du jeu")) OpenWithShell(ui.layout.game.wstring());
+}
+
+bool FolderRow(Ui& ui, const char* id, const char* label, const char* help, fs::path& value, const fs::path& fallback,
+               unsigned long long needed) {
+  bool changed = false;
+  const fs::path shown = value.empty() ? fallback : value;
+  ImGui::PushFont(ui.bold, ui.base * 1.05f);
+  ImGui::TextUnformatted(label);
+  ImGui::PopFont();
+  ImGui::TextColored(kDim, "%s", help);
+  ImGui::PushID(id);
+  ImGui::TextUnformatted(Narrow(shown.wstring()).c_str());
+  ImGui::SameLine();
+  if (ImGui::SmallButton("Changer…")) {
+    fs::path p = AskForFolder(ui.hwnd, Widen(label), shown);
+    if (!p.empty()) {
+      value = p;
+      changed = true;
+    }
+  }
+  if (!value.empty()) {
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Par défaut")) {
+      value.clear();
+      changed = true;
+    }
+  }
+  ImGui::PopID();
+  const unsigned long long free = FreeSpace(shown);
+  const bool enough = free >= needed;
+  ImGui::TextColored(enough ? kDim : kBad, "Espace libre : %s (il faut %s)", FormatBytes(free).c_str(),
+                     FormatBytes(needed).c_str());
+  if (HasNonAscii(shown)) {
+    ColoredParagraph(kWarn, "Ce chemin contient des accents ou des caractères spéciaux : certains outils de "
+                            "compilation les gèrent mal. Préfère un chemin simple, comme C:\\Jeux\\DiRT2.");
+  }
+  ImGui::Spacing();
+  ImGui::Spacing();
+  return changed;
+}
+
+void PageFolders(Ui& ui) {
+  Title(ui, "Où installer ?");
+  FolderRow(ui, "game", "Dossier du jeu",
+            "Le jeu, tes sauvegardes, et ce qui sert à le construire (bibliothèques Microsoft, code recompilé).",
+            ui.settings.game_dir, Layout::DefaultGameDir(ui.root), 6ull * 1024 * 1024 * 1024);
+  FolderRow(ui, "cache", "Dossier du cache", "Les fichiers temporaires du jeu pendant qu'il tourne (shaders…).",
+            ui.settings.cache_dir, Layout::DefaultCacheDir(ui.root), 1ull * 1024 * 1024 * 1024);
+  ImGui::Checkbox("Effacer les objets de compilation à la fin (libère environ 3 Go ; une reconstruction sera "
+                  "plus longue)",
+                  &ui.settings.clean_after);
+  ImGui::Spacing();
+  ImGui::Spacing();
+  if (BigButton(ui, "Continuer")) {
+    ui.settings.Save(ui.layout.config_file);
+    ui.layout = Layout::From(ui.root, ui.settings);
+    ui.page = (ui.layout.GamePresent() && !ui.settings.iso.empty()) ? Page::kHome : Page::kIso;
+  }
 }
 
 void PageIso(Ui& ui) {
@@ -291,9 +372,9 @@ void PageIso(Ui& ui) {
       ui.checking = std::async(std::launch::async, [p] { return CheckIso(p); });
     }
   }
-  if (ui.layout.GamePresent() && !ui.settings.iso.empty()) {
-    ImGui::SameLine();
-    if (ImGui::Button("Retour")) ui.page = Page::kHome;
+  ImGui::SameLine();
+  if (ImGui::Button("Retour")) {
+    ui.page = (ui.layout.GamePresent() && !ui.settings.iso.empty()) ? Page::kHome : Page::kFolders;
   }
   if (!ui.iso.empty()) {
     ImGui::Spacing();
@@ -388,6 +469,7 @@ void PageBuild(Ui& ui) {
 
   if (s.finished && s.succeeded) {
     ui.settings = Settings::Load(ui.layout.config_file);
+    ui.layout = Layout::From(ui.root, ui.settings);
     if (BigButton(ui, "JOUER", true, ImGui::GetContentRegionAvail().x * 0.5f)) PlayGame(ui);
     ImGui::SameLine();
     if (ImGui::Button("Accueil", ImVec2(0, ImGui::GetFontSize() * 2.5f))) ui.page = Page::kHome;
@@ -439,6 +521,7 @@ void Draw(Ui& ui) {
   } else {
     switch (ui.page) {
       case Page::kHome: PageHome(ui); break;
+      case Page::kFolders: PageFolders(ui); break;
       case Page::kIso: PageIso(ui); break;
       case Page::kLicense: PageLicense(ui); break;
       case Page::kBuild: PageBuild(ui); break;
@@ -500,9 +583,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   ApplyStyle(scale);
 
+  CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
   Ui ui;
   ui.hwnd = hwnd;
-  ui.layout = Layout::From(ExecutableDirectory());
+  ui.root = ExecutableDirectory();
+  ui.layout = Layout::From(ui.root, Settings::Load(ui.root / "DiRT2Recomp.cfg"));
   wchar_t windows[MAX_PATH] = L"C:\\Windows";
   GetWindowsDirectoryW(windows, MAX_PATH);
   const fs::path fonts = fs::path(windows) / "Fonts";
@@ -519,7 +604,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   ui.builder = &builder;
   ui.settings = Settings::Load(ui.layout.config_file);
   if (ui.layout.KitPresent(ui.kit_missing)) ui.kit_missing.clear();
-  if (ui.layout.GamePresent() && !ui.settings.iso.empty()) ui.page = Page::kHome;
+  if (ui.layout.GamePresent() && !ui.settings.iso.empty()) {
+    ui.page = Page::kHome;
+  } else if (!fs::exists(ui.layout.config_file)) {
+    ui.page = Page::kFolders;  // premier lancement : choisir les dossiers d'abord
+  }
 
   bool done = false;
   while (!done) {
@@ -557,6 +646,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
   ImGui_ImplWin32_Shutdown();
   ImGui::DestroyContext();
   CleanupDevice();
+  CoUninitialize();
   DestroyWindow(hwnd);
   UnregisterClassW(wc.lpszClassName, wc.hInstance);
   return 0;

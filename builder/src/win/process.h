@@ -46,6 +46,13 @@ void OpenWithShell(const std::wstring& target);
 // Fenêtre « Ouvrir » limitée aux ISO. Renvoie un chemin vide si annulée.
 std::filesystem::path AskForIso(void* owner_hwnd);
 
+// Fenêtre de choix d'un dossier. Renvoie un chemin vide si annulée.
+std::filesystem::path AskForFolder(void* owner_hwnd, const std::wstring& title,
+                                   const std::filesystem::path& initial);
+
+// Vrai si l'on peut créer un fichier dans ce dossier.
+bool IsWritable(const std::filesystem::path& dir);
+
 // Espace libre sur le volume qui contient p, en octets.
 unsigned long long FreeSpace(const std::filesystem::path& p);
 
