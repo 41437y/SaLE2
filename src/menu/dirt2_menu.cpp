@@ -41,7 +41,7 @@ const ImVec4 kInk = ImVec4(0.06f, 0.06f, 0.06f, 1.00f);
 
 class StyleScope {
  public:
-  StyleScope() {
+  explicit StyleScope(float scale) {
     auto color = [this](ImGuiCol idx, const ImVec4& value) {
       ImGui::PushStyleColor(idx, value);
       ++colors_;
@@ -76,8 +76,8 @@ class StyleScope {
     var(ImGuiStyleVar_PopupRounding, 0.0f);
     var(ImGuiStyleVar_GrabRounding, 0.0f);
     var(ImGuiStyleVar_WindowBorderSize, 1.0f);
-    var(ImGuiStyleVar_FramePadding, ImVec2(12.0f, 7.0f));
-    var(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 9.0f));
+    var(ImGuiStyleVar_FramePadding, ImVec2(12.0f * scale, 7.0f * scale));
+    var(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f * scale, 9.0f * scale));
     var(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
   }
   ~StyleScope() {
@@ -203,6 +203,7 @@ class MenuDialog final : public rex::ui::DialogBase {
   void OnShow() override {
     status_.clear();
     close_requested_ = false;
+    focus_pending_ = true;
     previous_buttons_ = kMenuChord;  // Ignore la combinaison qui vient d'ouvrir le menu.
   }
 
@@ -211,22 +212,30 @@ class MenuDialog final : public rex::ui::DialogBase {
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
     FeedPad(io);
 
-    StyleScope style;
     const ImVec2 display = io.DisplaySize;
-    const ImVec2 size(std::min(820.0f, display.x * 0.92f), std::min(600.0f, display.y * 0.90f));
+    scale_ = std::clamp(display.y / 1080.0f, 1.0f, 2.5f);
+    StyleScope style(scale_);
+    const ImVec2 size(std::min(S(820.0f), display.x * 0.92f), std::min(S(600.0f), display.y * 0.90f));
     ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always,
                             ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    ImGui::SetNextWindowFocus();
+    // Le focus n'est donné qu'à l'ouverture : le redonner à chaque image refermait les listes
+    // déroulantes et remettait la navigation à zéro.
+    if (focus_pending_) {
+      ImGui::SetNextWindowFocus();
+      focus_pending_ = false;
+    }
     constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                         ImGuiWindowFlags_NoSavedSettings |
                                         ImGuiWindowFlags_NoScrollWithMouse;
-    if (ImGui::Begin("##dirt2_menu", nullptr, kFlags)) {
+    const bool open = ImGui::Begin("##dirt2_menu", nullptr, kFlags);
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * scale_ * 1.15f);
+    if (open) {
       DrawHeader();
       DrawTabs();
-      const float footer_height = 86.0f;
-      ImGui::SetCursorPosX(28.0f);
-      ImGui::BeginChild("##content", ImVec2(size.x - 56.0f, -footer_height),
+      const float footer_height = S(86.0f);
+      ImGui::SetCursorPosX(S(28.0f));
+      ImGui::BeginChild("##content", ImVec2(size.x - S(56.0f), -footer_height),
                         ImGuiChildFlags_NavFlattened);
       switch (tab_) {
         case Tab::kDisplay: DrawDisplay(io); break;
@@ -238,6 +247,7 @@ class MenuDialog final : public rex::ui::DialogBase {
       ImGui::EndChild();
       DrawFooter();
     }
+    ImGui::PopFont();
     ImGui::End();
 
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
@@ -253,6 +263,8 @@ class MenuDialog final : public rex::ui::DialogBase {
   }
 
  private:
+  float S(float pixels) const { return pixels * scale_; }
+
   // --- Manette -----------------------------------------------------------------------------
 
   void FeedPad(ImGuiIO& io) {
@@ -333,45 +345,47 @@ class MenuDialog final : public rex::ui::DialogBase {
     const ImVec2 origin = ImGui::GetWindowPos();
     const float width = ImGui::GetWindowWidth();
     // Bandeau : bloc ambre en biais, puis deux fines bandes orange.
-    draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + 74.0f), Rgba(18, 18, 20));
-    draw->AddQuadFilled(ImVec2(origin.x, origin.y), ImVec2(origin.x + 22.0f, origin.y),
-                        ImVec2(origin.x + 8.0f, origin.y + 74.0f), ImVec2(origin.x, origin.y + 74.0f),
+    const float h = S(74.0f);
+    draw->AddRectFilled(origin, ImVec2(origin.x + width, origin.y + h), Rgba(18, 18, 20));
+    draw->AddQuadFilled(ImVec2(origin.x, origin.y), ImVec2(origin.x + S(22.0f), origin.y),
+                        ImVec2(origin.x + S(8.0f), origin.y + h), ImVec2(origin.x, origin.y + h),
                         ImGui::GetColorU32(kAmber));
     for (int i = 0; i < 2; ++i) {
-      const float x = origin.x + 30.0f + i * 12.0f;
-      draw->AddQuadFilled(ImVec2(x, origin.y), ImVec2(x + 6.0f, origin.y),
-                          ImVec2(x - 8.0f, origin.y + 74.0f), ImVec2(x - 14.0f, origin.y + 74.0f),
+      const float x = origin.x + S(30.0f + i * 12.0f);
+      draw->AddQuadFilled(ImVec2(x, origin.y), ImVec2(x + S(6.0f), origin.y),
+                          ImVec2(x - S(8.0f), origin.y + h), ImVec2(x - S(14.0f), origin.y + h),
                           ImGui::GetColorU32(kOrange));
     }
-    draw->AddLine(ImVec2(origin.x, origin.y + 74.0f), ImVec2(origin.x + width, origin.y + 74.0f),
-                  ImGui::GetColorU32(kAmber), 2.0f);
+    draw->AddLine(ImVec2(origin.x, origin.y + h), ImVec2(origin.x + width, origin.y + h),
+                  ImGui::GetColorU32(kAmber), S(2.0f));
 
-    ImGui::SetCursorPos(ImVec2(64.0f, 14.0f));
-    ImGui::SetWindowFontScale(1.7f);
-    ImGui::TextColored(kText, "RÉGLAGES");
-    ImGui::SetWindowFontScale(1.0f);
-    ImGui::SetCursorPos(ImVec2(66.0f, 50.0f));
-    ImGui::TextColored(kTextDim, "DiRT 2 PC  ·  recompilation");
-    ImGui::SetCursorPosY(90.0f);
+    // La police intégrée n'a pas de majuscules accentuées : titres sans accent.
+    ImGui::SetCursorPos(ImVec2(S(64.0f), S(10.0f)));
+    ImGui::PushFont(nullptr, ImGui::GetFontSize() * 1.9f);
+    ImGui::TextColored(kText, "REGLAGES");
+    ImGui::PopFont();
+    ImGui::SetCursorPos(ImVec2(S(66.0f), S(48.0f)));
+    ImGui::TextColored(kTextDim, "DiRT 2 PC  -  recompilation");
+    ImGui::SetCursorPosY(S(90.0f));
   }
 
   void DrawTabs() {
-    const float spacing = 6.0f;
-    const float available = ImGui::GetWindowWidth() - 56.0f;
+    const float spacing = S(6.0f);
+    const float available = ImGui::GetWindowWidth() - S(56.0f);
     const float tab_width = (available - spacing * (kTabNames.size() - 1)) / kTabNames.size();
-    ImGui::SetCursorPosX(28.0f);
+    ImGui::SetCursorPosX(S(28.0f));
     for (size_t i = 0; i < kTabNames.size(); ++i) {
       const bool active = static_cast<size_t>(tab_) == i;
       if (i) ImGui::SameLine(0.0f, spacing);
       ImGui::PushStyleColor(ImGuiCol_Button, active ? kAmber : kPanel);
       ImGui::PushStyleColor(ImGuiCol_ButtonHovered, active ? kAmber : kPanelHover);
       ImGui::PushStyleColor(ImGuiCol_Text, active ? kInk : kTextDim);
-      if (ImGui::Button(kTabNames[i], ImVec2(tab_width, 34.0f))) {
+      if (ImGui::Button(kTabNames[i], ImVec2(tab_width, S(34.0f)))) {
         tab_ = static_cast<Tab>(i);
       }
       ImGui::PopStyleColor(3);
     }
-    ImGui::SetCursorPosX(28.0f);
+    ImGui::SetCursorPosX(S(28.0f));
     ImGui::TextColored(kTextDim, "LB / RB : changer d'onglet");
     ImGui::Spacing();
   }
@@ -485,7 +499,7 @@ class MenuDialog final : public rex::ui::DialogBase {
       ImGui::EndCombo();
     }
     CheckRow("Bandes noires (garder le 16:9)", "##letterbox", "gpu.xenos.present_letterbox");
-    Note(std::format("Écran : {:.0f} x {:.0f}. La résolution de rendu s'applique au prochain "
+    Note(std::format("Taille de l'écran : {:.0f} x {:.0f}. La résolution de rendu s'applique au prochain "
                      "lancement. Le vrai ultrawide (image élargie) arrivera avec la phase 3.",
                      io.DisplaySize.x * io.DisplayFramebufferScale.x,
                      io.DisplaySize.y * io.DisplayFramebufferScale.y));
@@ -541,7 +555,7 @@ class MenuDialog final : public rex::ui::DialogBase {
     CheckRow("Compteur d'images", "##fps", "dirt2.show_fps");
     CheckRow("Synchronisation verticale", "##vsync", "gpu.vsync");
     ChoiceRow("Limite d'images", "##frame_limit", kFrameLimits, "gpu.frame_limit");
-    CheckRow("Écran à taux variable (G-Sync / FreeSync)", "##tearing", "gpu.d3d12.allow_tearing",
+    CheckRow("Taux variable (G-Sync / FreeSync)", "##tearing", "gpu.d3d12.allow_tearing",
              "Autorise le déchirement et le VRR quand la synchro verticale est coupée.");
     Note("Le jeu tourne à 30 images/s comme sur Xbox 360 : le 60 images/s arrivera avec la "
          "phase 3.");
@@ -556,24 +570,24 @@ class MenuDialog final : public rex::ui::DialogBase {
 
   void DrawFooter() {
     const float width = ImGui::GetWindowWidth();
-    ImGui::SetCursorPos(ImVec2(28.0f, ImGui::GetWindowHeight() - 78.0f));
+    ImGui::SetCursorPos(ImVec2(S(28.0f), ImGui::GetWindowHeight() - S(78.0f)));
     ImGui::Separator();
-    ImGui::SetCursorPosX(28.0f);
+    ImGui::SetCursorPosX(S(28.0f));
 
     const bool restart_pending = !ctx_.settings.GetRestartPending().empty() || language_changed();
-    if (ImGui::Button("ENREGISTRER", ImVec2(170.0f, 0.0f))) Save();
+    if (ImGui::Button("ENREGISTRER", ImVec2(S(170.0f), 0.0f))) Save();
     ImGui::SameLine();
     if (restart_pending) {
       ImGui::PushStyleColor(ImGuiCol_Button, kOrange);
-      if (ImGui::Button("ENREGISTRER ET RELANCER", ImVec2(250.0f, 0.0f))) {
+      if (ImGui::Button("ENREGISTRER ET RELANCER", ImVec2(S(250.0f), 0.0f))) {
         if (Save()) ctx_.request_restart();
       }
       ImGui::PopStyleColor();
       ImGui::SameLine();
     }
-    if (ImGui::Button("FERMER", ImVec2(120.0f, 0.0f))) close_requested_ = true;
+    if (ImGui::Button("FERMER", ImVec2(S(120.0f), 0.0f))) close_requested_ = true;
 
-    ImGui::SetCursorPosX(28.0f);
+    ImGui::SetCursorPosX(S(28.0f));
     if (!status_.empty()) {
       ImGui::TextColored(status_error_ ? kOrange : kAmber, "%s", status_.c_str());
     } else if (restart_pending) {
@@ -597,7 +611,7 @@ class MenuDialog final : public rex::ui::DialogBase {
   bool Save() {
     const auto path = REX_PATHS().config_file.Get();
     if (auto result = ctx_.settings.Save(path); !result) {
-      status_ = std::format("Échec de l'enregistrement : {}", result.error().message);
+      status_ = std::format("Erreur d'enregistrement : {}", result.error().message);
       status_error_ = true;
       return false;
     }
@@ -610,6 +624,8 @@ class MenuDialog final : public rex::ui::DialogBase {
   Tab tab_ = Tab::kDisplay;
   rex::u16 previous_buttons_ = 0;
   bool close_requested_ = false;
+  bool focus_pending_ = true;
+  float scale_ = 1.0f;
   std::string status_;
   bool status_error_ = false;
 };
