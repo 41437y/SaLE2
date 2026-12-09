@@ -1,3 +1,4 @@
 [submodule "thirdparty/rexglue-sdk"]
 	path = thirdparty/rexglue-sdk
-	url = https://github.com/rexglue/rexglue-sdk
+	url = https://github.com/41437y/rexglue-sdk
+	branch = upscaling-spatial
