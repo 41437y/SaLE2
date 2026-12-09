@@ -110,7 +110,29 @@ Kit `ce39a39` + correctif `6673051`, sur le PC de développement : parcours comp
 reconnu, licence, téléchargement Microsoft, construction en **3 min 01 s**, JOUER). `dirt2.exe` se lance aussi
 directement depuis le dossier du jeu grâce à `dirt2.toml`.
 
+## Licence Microsoft (tâche 4, 2026-12-09)
+
+Les bibliothèques récupérées par xwin relèvent de la licence des Visual Studio Build Tools :
+- usage avec une licence Visual Studio ; Visual Studio Community est gratuit pour un particulier et
+  pour développer des applications sous licence open source approuvée par l'OSI ;
+- depuis août 2022, usage sans licence Visual Studio pour compiler des composants C++ publiés sous
+  licence open source approuvée par l'OSI.
+
+Points examinés et décisions :
+1. **Le joueur compile aussi le code recompilé du jeu**, qui n'est pas open source. Décision : c'est le
+   joueur qui construit sa propre copie, à partir de son disque, pour son usage personnel, sous sa
+   responsabilité. L'application le lui dit explicitement sur la page de la licence (case à cocher)
+   et le LISEZMOI le rappelle.
+2. **xwin récupère les fichiers sans l'installeur officiel de Microsoft**, ce que Microsoft n'a pas validé
+   explicitement. Alternatives étudiées : piloter l'installeur officiel des Build Tools (3 à 5 Go, droits
+   administrateur) ou une chaîne 100 % libre (llvm-mingw, non prise en charge par le SDK). Décision : on
+   garde xwin (outil très répandu, construction en 3 min) ; risque assumé par le projet. Option de repli
+   si nécessaire : installeur officiel des Build Tools.
+
+Le joueur voit le lien vers la licence de Microsoft et doit l'accepter avant tout téléchargement ; xwin
+n'est lancé qu'ensuite.
+
 ## Étapes suivantes
 
 3. Test chez un autre joueur.
-4. Vérification des conditions de la licence Microsoft pour le téléchargement par le joueur.
+5. Passage du dépôt en public et version 0.1 (zip du kit en téléchargement).

@@ -44,6 +44,13 @@ EN CAS DE PROBLÈME
 - Jeu : le dernier fichier du dossier logs, dans le dossier du jeu.
 
 
+RESPONSABILITÉ
+--------------
+Tu construis ta propre copie du jeu, à partir de ton disque, sur ton PC et pour ton usage
+personnel. Tu en es seul responsable. Ne partage jamais le dossier du jeu construit : il contient
+le code du jeu recompilé.
+
+
 LICENCES
 --------
 Projet de fans non officiel, ni affilié ni approuvé par Codemasters ou Electronic Arts.

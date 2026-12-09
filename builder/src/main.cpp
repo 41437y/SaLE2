@@ -428,7 +428,12 @@ void PageLicense(Ui& ui) {
   ImGui::Spacing();
   if (ImGui::Button("Lire la licence de Microsoft")) OpenWithShell(kLicenseUrl);
   ImGui::Spacing();
-  ImGui::Checkbox("J'ai lu la licence de Microsoft et je l'accepte", &ui.license_accepted);
+  ColoredParagraph(kWarn,
+                   "Tu vas construire ta propre copie de DiRT 2, à partir de ton disque, sur ton PC et pour ton "
+                   "usage personnel. Tu en es seul responsable ; le projet ne fournit aucun fichier du jeu.");
+  ImGui::Spacing();
+  ImGui::Checkbox("J'ai lu la licence de Microsoft, je l'accepte, et je construis ma copie sous ma responsabilité",
+                  &ui.license_accepted);
   ImGui::Spacing();
   ImGui::Spacing();
   ImGui::BeginDisabled(!ui.license_accepted);
