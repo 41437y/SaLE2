@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include <rex/app/title_app.h>
 #include <rex/settings_registry.h>
@@ -22,6 +23,24 @@ class Dirt2App : public rex::app::TitleApp {
     // Sans relecture : lumières manquantes et eau multicolore. « fast » relit avec une image
     // de retard, sans attendre le GPU : testé à 30 fps stables sur RTX 3060.
     REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "gpu.xenos.readback_resolve", "fast"));
+
+    // DLSS (gpu.d3d12.dlss = 'dlaa' pour l'activer) : branché juste après la composition finale
+    // (pixel shader A8658349E7515F4A, avant le HUD), qui lit les vecteurs de mouvement de la
+    // pré-passe au fetch 1 et sa profondeur au fetch 2. Vecteurs : R = vertical, G = horizontal,
+    // 0,5 = immobile, 1/255 = 40/255 pixel, actuel moins précédent (voir docs/upscaling.md).
+    // Ignorés sans le pilote D3D12 : (void) plutôt que REX_TRY_VOID.
+    const std::pair<const char*, const char*> dlss_defaults[] = {
+        {"gpu.d3d12.dlss_after_pixel_shader", "A8658349E7515F4A"},
+        {"gpu.d3d12.dlss_motion_fetch", "1"},
+        {"gpu.d3d12.dlss_depth_fetch", "2"},
+        {"gpu.d3d12.dlss_motion_swap_xy", "true"},
+        {"gpu.d3d12.dlss_motion_bias", "0.5"},
+        {"gpu.d3d12.dlss_motion_scale_x", "-40"},
+        {"gpu.d3d12.dlss_motion_scale_y", "-40"},
+    };
+    for (const auto& [name, value] : dlss_defaults) {
+      (void)settings.SetText(rex::SettingLayer::kTitle, name, value);
+    }
 
     // Réglages du projet ([dirt2] dans dirt2.toml) : compteur d'images, langue.
     REX_TRY_VOID(settings.Register(dirt2_settings_));

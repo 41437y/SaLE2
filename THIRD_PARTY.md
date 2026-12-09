@@ -7,6 +7,7 @@ est fourni dans le dossier `licences` du paquet.
 |---|---|---|---|
 | ReXGlue SDK 0.13.1 (fork) | Recompilation et runtime Xbox 360 | BSD 3 clauses (inclut du code de Xenia, BSD) | https://github.com/41437y/rexglue-sdk, branche `upscaling-spatial` (commit `80103d7`, basé sur `0834472` de https://github.com/rexglue/rexglue-sdk) |
 | AMD FidelityFX FSR 1 et CAS | Upscaling et netteté à l'affichage (shaders précompilés repris de Xenia) | MIT | https://github.com/GPUOpen-Effects/FidelityFX-FSR, https://github.com/GPUOpen-Effects/FidelityFX-CAS — textes dans `thirdparty/rexglue-sdk/docs/licenses/` |
+| NVIDIA DLSS SDK 310.9.16 (facultatif) | DLSS / DLAA (`nvngx_dlss.dll`, `nvsdk_ngx_d.lib`, en-têtes) | Licence NVIDIA RTX SDKs, **jamais dans le dépôt** : téléchargé par `tools/dlss/get-dlss.ps1` après acceptation de la licence ; permission GPL article 7 dans `COPYING.md` | https://github.com/NVIDIA/DLSS — licence copiée à côté de l'exécutable (`nvngx_dlss_LICENSE.txt`) |
 | FFmpeg (libavcodec, libavutil) | Décodage audio XMA / WMA Pro | **LGPL 2.1 ou ultérieure** — liée statiquement dans `rexkernel.dll` | sous-module `thirdparty/FFmpeg` du SDK (commit `0604b46`) |
 | libmspack (lzxd) | Décompression LZX | **LGPL 2.1** — liée statiquement | sous-module `thirdparty/libmspack` du SDK (commit `3059077`) |
 | SDL3 | Fenêtre, audio, manettes | zlib | sous-module `thirdparty/sdl3` du SDK |

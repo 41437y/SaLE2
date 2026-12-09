@@ -96,3 +96,24 @@ résolution de rendu du SDK (1 en 1x). Une petite passe de conversion vers R16G1
 (inversion des axes). Limites : la précision de 0,16 pixel et le plafond de 20 pixels. Si le DLSS
 traîne en mouvement rapide, calculer le mouvement de caméra en flottant à partir de la profondeur
 et des deux matrices, et ne garder les vecteurs du jeu que pour les objets mobiles.
+
+### Activer DLSS (DLAA, cartes NVIDIA RTX)
+
+1. Une fois : `powershell -ExecutionPolicy Bypass -File tools\dlss\get-dlss.ps1`. Le script
+   affiche la licence de NVIDIA, demande ton accord, puis télécharge le SDK dans
+   `thirdparty\dlss-sdk` (jamais versionné).
+2. Recompiler (`tools\standalone\build.ps1`) : le journal de configuration affiche
+   « ReXGlue: NVIDIA DLSS support », et `nvngx_dlss.dll` est copiée à côté de `dirt2.exe`.
+3. Dans `dirt2.toml`, section `[gpu.d3d12]` : `dlss = 'dlaa'`. Le jitter s'active tout seul.
+
+Le journal dit `DLSS: available` puis `DLSS: DLAA at 1280x720` en course. Réglages de mise au
+point, dans `[gpu.d3d12]` :
+
+| Réglage | Effet |
+| --- | --- |
+| `dlss_jitter_negate = true` | Passe le jitter dans l'autre sens : à essayer si l'image tremble ou floute à l'arrêt |
+| `dlss_depth_inverted = true` | Profondeur inversée (1 près, 0 loin) : à essayer si les voitures laissent des traînées |
+| `dlss_motion_scale_x` / `_y` | Échelle et sens des vecteurs (−40 par défaut, voir plus haut) |
+
+Les valeurs propres à DiRT 2 (shader de la composition, fetchs, codage des vecteurs) sont posées
+par `src/main.cpp`.

@@ -61,3 +61,6 @@ dist/
 
 # Chaîne portable (tools/standalone)
 dirt2-toolchain/
+
+# SDK NVIDIA DLSS téléchargé par tools/dlss/get-dlss.ps1 (licence de NVIDIA, jamais versionné)
+thirdparty/dlss-sdk/

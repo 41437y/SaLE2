@@ -13,6 +13,14 @@ if (NOT REXSDK_DIR AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rexglue-sd
   set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rexglue-sdk")
 endif ()
 
+# NVIDIA DLSS : le SDK de NVIDIA n'est pas dans le dépôt (licence de NVIDIA). S'il a été téléchargé
+# par tools\dlss\get-dlss.ps1, le SDK ReXGlue est compilé avec DLSS.
+set(DIRT2_DLSS_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/dlss-sdk")
+if (NOT REXGLUE_DLSS_SDK_DIR AND EXISTS "${DIRT2_DLSS_SDK_DIR}/LICENSE.accepted"
+    AND EXISTS "${DIRT2_DLSS_SDK_DIR}/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib")
+  set(REXGLUE_DLSS_SDK_DIR "${DIRT2_DLSS_SDK_DIR}")
+endif ()
+
 if (REXSDK_DIR)
   add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 else ()
@@ -42,3 +50,14 @@ add_custom_command(TARGET dirt2 POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
           "${CMAKE_CURRENT_SOURCE_DIR}/resources/gamecontrollerdb.txt"
           "$<TARGET_FILE_DIR:dirt2>/gamecontrollerdb.txt")
+
+# DLSS : la DLL de NVIDIA et sa licence à côté de l'exécutable.
+if (REXGLUE_DLSS_SDK_DIR)
+  add_custom_command(TARGET dirt2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${REXGLUE_DLSS_SDK_DIR}/lib/Windows_x86_64/rel/nvngx_dlss.dll"
+            "$<TARGET_FILE_DIR:dirt2>/nvngx_dlss.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${REXGLUE_DLSS_SDK_DIR}/LICENSE.txt"
+            "$<TARGET_FILE_DIR:dirt2>/nvngx_dlss_LICENSE.txt")
+endif ()
