@@ -76,5 +76,23 @@ image, pré-passe comprise, que la capture RenderDoc n'avait pas :
    320x180, le bloom et la luminance. Le DLSS se branche juste après.
 
 La profondeur et les vecteurs existent donc en pleine image, sans bandes ni MSAA : pas de
-recollage. Reste à lire l'échelle des vecteurs (constantes des shaders, réglage
-`gpu.d3d12.trace_shader_constants`).
+recollage.
+
+#### Codage des vecteurs de mouvement (shaders 902A2C3CB2AE4E22 et 909B2916CB51AB03)
+
+Le vertex shader de la pré-passe projette chaque sommet avec la vue-projection de l'image en
+cours (c133-c136) et celle de l'image précédente (c137-c140), sans le jitter du SDK. Le pixel
+shader écrit :
+
+- **R = 0,5 + 0,5 × dy**, **G = 0,5 + 0,5 × dx** (axes inversés : R porte le vertical) ;
+- avec **d = (position actuelle − position précédente) en pixels / 20**, y vers le bas
+  (constantes : 1280 × 0,025 = 32 et 720 × −0,025 = −18 appliqués au delta en NDC) ;
+- la longueur de d est plafonnée à 1, donc **20 pixels au plus** par image, et le pas de 8 bits
+  vaut 40 / 255 ≈ 0,16 pixel.
+
+Pour le DLSS (vecteur de l'actuel vers le précédent, en pixels) :
+`mv.x = −(G − 0,5) × 40 × échelle`, `mv.y = −(R − 0,5) × 40 × échelle`, où échelle est la
+résolution de rendu du SDK (1 en 1x). Une petite passe de conversion vers R16G16_FLOAT s'impose
+(inversion des axes). Limites : la précision de 0,16 pixel et le plafond de 20 pixels. Si le DLSS
+traîne en mouvement rapide, calculer le mouvement de caméra en flottant à partir de la profondeur
+et des deux matrices, et ne garder les vecteurs du jeu que pour les objets mobiles.
