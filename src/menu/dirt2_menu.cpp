@@ -716,6 +716,7 @@ void MenuSystem::PadWatchLoop(std::stop_token stop) {
   bool chord_was_down = true;  // Pas d'ouverture si la combinaison est tenue au lancement.
   while (!stop.stop_requested()) {
     std::this_thread::sleep_for(16ms);
+    if (stop.stop_requested()) break;
     // Hors du fil de l'interface : la lecture peut attendre ce fil sans risque.
     const bool blocked = ui_.IsExclusiveInputActive();
     const rex::hid::PadState pad = ReadAllPads(input_, blocked);
