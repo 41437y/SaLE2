@@ -28,8 +28,8 @@ class Dirt2App : public rex::app::TitleApp {
     // (pixel shader A8658349E7515F4A, avant le HUD), qui lit les vecteurs de mouvement de la
     // pré-passe au fetch 1 et sa profondeur au fetch 2. Vecteurs : R = vertical, G = horizontal,
     // 128/255 = immobile (0,5 arrondi par la texture 8 bits), pas de 40/255 pixel, actuel moins
-    // précédent (voir docs/upscaling.md). Le jitter vertical est passé à DLSS dans l'autre sens
-    // (Y vers le haut côté GPU). Le masque d'ombre plein écran (pixel shader 18753C34E1722B93)
+    // précédent (voir docs/upscaling.md). Le jitter est passé à DLSS dans l'autre sens (mesuré :
+    // le SDK décale l'image de +x à droite et +y vers le bas). Le masque d'ombre plein écran (pixel shader 18753C34E1722B93)
     // lit la profondeur déjà décalée : il n'est pas décalé lui-même, sinon les ombres vibrent.
     // Seule la scène 4xMSAA est décalée : la pré-passe (1x) reste en place, sinon les ombres
     // calculées depuis sa profondeur changent à chaque image et clignotent.
@@ -40,6 +40,7 @@ class Dirt2App : public rex::app::TitleApp {
         {"gpu.d3d12.dlss_depth_fetch", "2"},
         {"gpu.d3d12.dlss_motion_swap_xy", "true"},
         {"gpu.d3d12.dlss_motion_bias", "0.50196"},
+        {"gpu.d3d12.dlss_jitter_scale_x", "-1"},
         {"gpu.d3d12.dlss_jitter_scale_y", "-1"},
         {"gpu.d3d12.temporal_jitter_exclude_shaders", "18753C34E1722B93"},
         {"gpu.d3d12.temporal_jitter_msaa_only", "true"},
