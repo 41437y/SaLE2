@@ -1,0 +1,47 @@
+﻿DiRT 2 Recomp — version de test
+================================
+
+Recompilation PC non officielle de DiRT 2 (Xbox 360). Aucun fichier du jeu n'est
+inclus : tu as besoin de TON PROPRE exemplaire Xbox 360 de DiRT 2, sous forme d'ISO.
+
+
+CE QU'IL FAUT
+-------------
+- Windows 10 ou 11, 64 bits
+- Une carte graphique compatible DirectX 12
+- L'ISO de ton disque DiRT 2 Xbox 360 (n'importe quelle région)
+
+
+INSTALLER ET JOUER
+------------------
+1. Décompresse tout le .zip dans un dossier de ton choix (par exemple C:\Jeux\DiRT2Recomp).
+   Ne lance rien depuis l'intérieur du .zip.
+2. Double-clique sur « Lancer DiRT 2.bat ».
+3. Au premier lancement, choisis ton ISO de DiRT 2. Le choix est mémorisé.
+   Le jeu se lance directement depuis l'ISO : rien n'est extrait ni modifié.
+
+Pour choisir un autre ISO plus tard : « Changer ISO.bat ».
+
+Si Windows affiche « Windows a protégé votre ordinateur » : clique sur
+« Informations complémentaires » puis « Exécuter quand même ».
+
+
+MANETTES
+--------
+Manettes Xbox, PlayStation 4/5, Switch Pro et la plupart des manettes génériques.
+Branche la manette AVANT de lancer le jeu.
+
+
+TES SAUVEGARDES
+---------------
+Elles sont dans le dossier « user » à côté de dirt2.exe. Garde ce dossier si tu
+installes une nouvelle version.
+
+
+EN CAS DE PROBLÈME
+------------------
+Envoie le dernier fichier du dossier « logs » (à côté de dirt2.exe), avec une
+description de ce que tu as vu.
+
+
+Licences des composants : dossier « licences ».

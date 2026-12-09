@@ -42,3 +42,16 @@ Phase 2 en cours. Problèmes connus : ralentis de fin de course (`replay.pbf`) n
    cmake --build --preset win-amd64-release
    ```
 4. Lancer : `out\build\win-amd64\Release\dirt2.exe --title.game_root=assets`
+
+## Créer un paquet pour un ami
+
+Après une compilation, depuis la racine du dépôt :
+```
+powershell -ExecutionPolicy Bypass -File installer\package.ps1
+```
+Le paquet `dist\DiRT2Recomp-<date>-<commit>.zip` contient l'exécutable, ses DLL, le runtime Visual C++,
+un lanceur et une notice (`LISEZMOI.txt`). Ton ami décompresse, lance « Lancer DiRT 2.bat » et choisit
+**son propre ISO** : le jeu tourne directement depuis l'ISO, sans extraction.
+
+Le paquet ne contient aucun fichier du jeu, ni sauvegarde, ni journal. Il contient en revanche le code
+du jeu recompilé : ne le partage qu'avec des personnes qui possèdent DiRT 2.

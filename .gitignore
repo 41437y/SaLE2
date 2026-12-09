@@ -55,3 +55,6 @@ config.user.toml
 *.user
 Thumbs.db
 .DS_Store
+
+# Paquets générés par installer/package.ps1
+dist/
