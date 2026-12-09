@@ -41,9 +41,58 @@ Critère de réussite : `dirt2.exe` compilé ainsi lance une course comme la ver
 - `dirt2.exe` : 63,5 Mo (66,5 Mo avec Visual Studio). Course complète identique : rendu, eau,
   éclairage, 30 fps, manette.
 
+## Étape 2 — le builder joueur (`DiRT2Recomp.exe`)
+
+Application Windows en C++ (Win32 + Direct3D 11 + Dear ImGui), CRT statique : un seul exécutable,
+qui sert aussi de lanceur une fois le jeu construit. Sources : `builder/`.
+
+### Contenu du kit (`tools/kit/make-kit.ps1`)
+
+```
+DiRT2Recomp.exe            builder + lanceur
+LISEZMOI.txt, licences/
+kit/VERSION.txt            commit du projet
+kit/project/               CMakeLists, manifeste, src/, resources/  (aucun fichier du jeu)
+kit/sdk/                   SDK ReXGlue installé (DLL, rexglue.exe, en-têtes, paquet CMake)
+kit/redist/                runtime Visual C++ (déploiement local)
+kit/tools/llvm/            clang, clang++, lld-link, llvm-rc, llvm-ar + lib/clang (en-têtes)
+kit/tools/cmake/, ninja/, xwin/
+```
+Créés chez le joueur : `data/msvc` (CRT + SDK Windows via xwin), `data/build`, `data/builder.log`,
+`kit/project/assets/default.xex` (extrait de son ISO), `kit/project/generated/`, `game/` (le jeu,
+ses sauvegardes dans `game/user`), `DiRT2Recomp.cfg` (chemin de l'ISO, version construite).
+
+### Déroulement
+
+1. **ISO** : lecture GDFX (ISO complète XGD1/2/3 ou réduite), extraction de `default.xex` en mémoire,
+   contrôle du Title ID `434D0819` et de l'empreinte SHA-1 (versions connues dans
+   `builder/src/core/game_check.h`). Version inconnue : avertissement, le joueur peut continuer.
+2. **Licence Microsoft** : lien vers la licence, case à cocher ; xwin n'est lancé qu'ensuite.
+3. **Bibliothèques Microsoft** : `xwin --accept-license --temp splat` (manifeste 18, repli 17),
+   une seule fois.
+4. **Configuration** : CMake + Ninja avec la chaîne du kit, `-Xmicrosoft-windows-sys-root` vers
+   `data/msvc`, `CMAKE_PREFIX_PATH` vers `kit/sdk`. Environnement purgé de Visual Studio.
+5. **Compilation** : recompilation du XEX par `rexglue` puis compilation ; progression lue dans la
+   sortie de Ninja (`[n/total]`). Annulation : tous les processus sont dans un job Windows.
+6. **Installation** : exe, DLL, `gamecontrollerdb.txt` et runtime Visual C++ copiés dans `game/`.
+7. **Jouer** : `game/dirt2.exe --title.game_root=<ISO>`.
+
+### Créer le kit (mainteneur)
+
+```
+powershell -ExecutionPolicy Bypass -File tools\kit\make-kit.ps1
+```
+Compile le SDK et l'installe, compile `DiRT2Recomp.exe`, assemble et compresse
+`dist\DiRT2Recomp-Builder-<date>-<commit>.zip`. Le kit ne contient aucun code du jeu.
+
+### Tests
+
+- `builder/tests/core_test.cpp` + `make_test_iso.py` : lecture GDFX (disposition XGD2 et ISO réduite),
+  SHA-1, identification du jeu, refus d'un fichier quelconque.
+- L'exécutable Windows se compile avec MinGW (vérification) ; l'interface n'a pas pu être lancée
+  hors de Windows.
+
 ## Étapes suivantes
 
-2. Builder joueur : SDK et notre code précompilés et livrés ; chez le joueur, seuls la recompilation
-   du XEX (lu dans l'ISO) et la compilation du code du jeu ; chaîne réduite au strict nécessaire.
 3. Test chez un autre joueur.
 4. Vérification des conditions de la licence Microsoft pour le téléchargement par le joueur.

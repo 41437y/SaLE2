@@ -1,0 +1,232 @@
+#include "win/process.h"
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#include <shellapi.h>
+
+#include <algorithm>
+#include <cwchar>
+#include <cwctype>
+#include <iterator>
+#include <thread>
+
+namespace builder {
+
+std::wstring Widen(const std::string& s) {
+  if (s.empty()) return {};
+  const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
+  std::wstring w(n, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), w.data(), n);
+  return w;
+}
+
+std::string Narrow(const std::wstring& w) {
+  if (w.empty()) return {};
+  const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
+  std::string s(n, '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), s.data(), n, nullptr, nullptr);
+  return s;
+}
+
+std::wstring QuoteCommandLine(const std::vector<std::wstring>& args) {
+  std::wstring line;
+  for (const auto& a : args) {
+    if (!line.empty()) line += L' ';
+    if (!a.empty() && a.find_first_of(L" \t\"") == std::wstring::npos) {
+      line += a;
+      continue;
+    }
+    // Règles de CommandLineToArgvW : antislashs doublés devant un guillemet.
+    line += L'"';
+    std::size_t backslashes = 0;
+    for (wchar_t c : a) {
+      if (c == L'\\') {
+        ++backslashes;
+      } else if (c == L'"') {
+        line.append(backslashes * 2 + 1, L'\\');
+        line += L'"';
+        backslashes = 0;
+      } else {
+        line.append(backslashes, L'\\');
+        line += c;
+        backslashes = 0;
+      }
+    }
+    line.append(backslashes * 2, L'\\');
+    line += L'"';
+  }
+  return line;
+}
+
+Environment CurrentEnvironment() {
+  Environment env;
+  wchar_t* block = GetEnvironmentStringsW();
+  if (!block) return env;
+  for (const wchar_t* p = block; *p; p += wcslen(p) + 1) {
+    std::wstring entry(p);
+    const auto eq = entry.find(L'=', 1);  // les entrées « =C: » commencent par '='
+    if (eq == std::wstring::npos || entry[0] == L'=') continue;
+    std::wstring key = entry.substr(0, eq);
+    std::transform(key.begin(), key.end(), key.begin(), [](wchar_t c) { return wchar_t(std::towupper(c)); });
+    env[key] = entry.substr(eq + 1);
+  }
+  FreeEnvironmentStringsW(block);
+  return env;
+}
+
+namespace {
+
+std::vector<wchar_t> EnvironmentBlock(const Environment& env) {
+  std::vector<wchar_t> block;
+  for (const auto& [k, v] : env) {
+    block.insert(block.end(), k.begin(), k.end());
+    block.push_back(L'=');
+    block.insert(block.end(), v.begin(), v.end());
+    block.push_back(L'\0');
+  }
+  block.push_back(L'\0');
+  return block;
+}
+
+}  // namespace
+
+ProcessResult RunProcess(const std::vector<std::wstring>& args, const std::filesystem::path& cwd,
+                         const Environment& env, const std::function<void(const std::string&)>& on_line,
+                         const std::atomic<bool>& cancel) {
+  ProcessResult result;
+
+  SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+  HANDLE read_pipe = nullptr, write_pipe = nullptr;
+  if (!CreatePipe(&read_pipe, &write_pipe, &sa, 0)) {
+    result.error = "CreatePipe a échoué";
+    return result;
+  }
+  SetHandleInformation(read_pipe, HANDLE_FLAG_INHERIT, 0);
+
+  HANDLE job = CreateJobObjectW(nullptr, nullptr);
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
+
+  STARTUPINFOW si{};
+  si.cb = sizeof si;
+  si.dwFlags = STARTF_USESTDHANDLES;
+  si.hStdOutput = write_pipe;
+  si.hStdError = write_pipe;
+  si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+
+  std::wstring cmdline = QuoteCommandLine(args);
+  auto block = EnvironmentBlock(env);
+  std::wstring dir = cwd.wstring();
+  PROCESS_INFORMATION pi{};
+  const BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, TRUE,
+                                 CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
+                                 block.data(), dir.empty() ? nullptr : dir.c_str(), &si, &pi);
+  CloseHandle(write_pipe);
+  if (!ok) {
+    result.error = "Impossible de lancer " + Narrow(args.empty() ? L"" : args[0]) + " (erreur " +
+                   std::to_string(GetLastError()) + ")";
+    CloseHandle(read_pipe);
+    CloseHandle(job);
+    return result;
+  }
+  AssignProcessToJobObject(job, pi.hProcess);
+  ResumeThread(pi.hThread);
+  CloseHandle(pi.hThread);
+  result.started = true;
+
+  // Lecture de la sortie dans un thread : ReadFile bloque.
+  std::thread reader([&] {
+    std::string pending;
+    char buf[4096];
+    DWORD n = 0;
+    while (ReadFile(read_pipe, buf, sizeof buf, &n, nullptr) && n > 0) {
+      pending.append(buf, n);
+      std::size_t pos;
+      while ((pos = pending.find_first_of("\r\n")) != std::string::npos) {
+        std::string line = pending.substr(0, pos);
+        pending.erase(0, pos + 1);
+        if (!line.empty()) on_line(line);
+      }
+    }
+    if (!pending.empty()) on_line(pending);
+  });
+
+  while (WaitForSingleObject(pi.hProcess, 100) == WAIT_TIMEOUT) {
+    if (cancel.load()) {
+      result.cancelled = true;
+      TerminateJobObject(job, 1);
+    }
+  }
+  GetExitCodeProcess(pi.hProcess, &result.exit_code);
+  CloseHandle(pi.hProcess);
+  CloseHandle(job);  // tue les éventuels processus restants
+  reader.join();
+  CloseHandle(read_pipe);
+  return result;
+}
+
+std::filesystem::path ShortPath(const std::filesystem::path& p) {
+  const std::wstring w = p.wstring();
+  const DWORD n = GetShortPathNameW(w.c_str(), nullptr, 0);
+  if (n == 0) return p;
+  std::wstring out(n, L'\0');
+  const DWORD m = GetShortPathNameW(w.c_str(), out.data(), n);
+  if (m == 0 || m >= n) return p;
+  out.resize(m);
+  return out;
+}
+
+bool LaunchDetached(const std::vector<std::wstring>& args, const std::filesystem::path& cwd) {
+  std::wstring cmdline = QuoteCommandLine(args);
+  STARTUPINFOW si{};
+  si.cb = sizeof si;
+  PROCESS_INFORMATION pi{};
+  const std::wstring dir = cwd.wstring();
+  if (!CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si,
+                      &pi)) {
+    return false;
+  }
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return true;
+}
+
+void OpenWithShell(const std::wstring& target) {
+  ShellExecuteW(nullptr, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+std::filesystem::path AskForIso(void* owner_hwnd) {
+  wchar_t file[4096] = L"";
+  OPENFILENAMEW ofn{};
+  ofn.lStructSize = sizeof ofn;
+  ofn.hwndOwner = static_cast<HWND>(owner_hwnd);
+  ofn.lpstrFilter = L"Image disque Xbox 360 (*.iso)\0*.iso\0Tous les fichiers (*.*)\0*.*\0";
+  ofn.lpstrFile = file;
+  ofn.nMaxFile = static_cast<DWORD>(std::size(file));
+  ofn.lpstrTitle = L"Choisis l'ISO de ton DiRT 2 (Xbox 360)";
+  ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
+  if (!GetOpenFileNameW(&ofn)) return {};
+  return file;
+}
+
+unsigned long long FreeSpace(const std::filesystem::path& p) {
+  ULARGE_INTEGER free{};
+  if (!GetDiskFreeSpaceExW(p.wstring().c_str(), &free, nullptr, nullptr)) return 0;
+  return free.QuadPart;
+}
+
+std::filesystem::path ExecutableDirectory() {
+  std::wstring buf(32768, L'\0');
+  const DWORD n = GetModuleFileNameW(nullptr, buf.data(), DWORD(buf.size()));
+  buf.resize(n);
+  return std::filesystem::path(buf).parent_path();
+}
+
+}  // namespace builder

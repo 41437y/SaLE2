@@ -1,0 +1,48 @@
+﻿DiRT 2 Recomp
+=============
+
+Recompilation PC non officielle de DiRT 2 (Xbox 360). Ce kit ne contient AUCUN fichier du jeu :
+le jeu est construit sur ton PC, à partir de TON propre exemplaire Xbox 360 (image ISO).
+
+
+CE QU'IL FAUT
+-------------
+- Windows 10 ou 11, 64 bits, et une carte graphique compatible DirectX 12
+- L'ISO de ton disque DiRT 2 Xbox 360
+- 6 Go d'espace libre et une connexion Internet (pour la première construction)
+
+
+INSTALLER
+---------
+1. Décompresse tout le .zip dans un dossier de ton choix, par exemple C:\Jeux\DiRT2Recomp
+   (pas dans C:\Program Files).
+2. Lance DiRT2Recomp.exe.
+3. Choisis ton ISO. Le programme vérifie que c'est bien DiRT 2 et reconnaît sa version.
+4. Accepte la licence de Microsoft : les bibliothèques nécessaires à la compilation sont
+   téléchargées depuis les serveurs de Microsoft (environ 1,5 Go, une seule fois).
+5. La construction prend 10 à 30 minutes selon ton processeur.
+6. Clique sur JOUER.
+
+Ensuite, DiRT2Recomp.exe sert de lanceur : il ouvre directement l'écran JOUER.
+
+Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »
+puis « Exécuter quand même ».
+
+
+TES SAUVEGARDES
+---------------
+Elles sont dans game\user. Garde ce dossier si tu réinstalles.
+
+
+EN CAS DE PROBLÈME
+------------------
+- Construction : le journal est dans data\builder.log (bouton « Ouvrir le journal »).
+- Jeu : le dernier fichier de game\logs.
+
+
+LICENCES
+--------
+Projet de fans non officiel, ni affilié ni approuvé par Codemasters ou Electronic Arts.
+Code du projet sous GPLv3 (dossier licences). Outils inclus : LLVM (Apache 2.0 avec exception LLVM),
+CMake (BSD 3 clauses), Ninja (Apache 2.0), xwin (MIT / Apache 2.0), SDK ReXGlue (BSD 3 clauses) et
+ses composants (licences dans kit\sdk\licenses).

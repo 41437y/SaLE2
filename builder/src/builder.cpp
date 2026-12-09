@@ -1,0 +1,416 @@
+#include "builder.h"
+
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <regex>
+#include <sstream>
+
+#include "win/process.h"
+
+namespace fs = std::filesystem;
+
+namespace builder {
+namespace {
+
+constexpr std::size_t kMaxLogLines = 2000;
+constexpr unsigned long long kRequiredFreeBytes = 6ull * 1024 * 1024 * 1024;
+const wchar_t* kMicrosoftManifests[] = {L"18", L"17"};
+
+double Now() {
+  using namespace std::chrono;
+  return duration<double>(steady_clock::now().time_since_epoch()).count();
+}
+
+std::string Slashes(const fs::path& p) {
+  return p.generic_string();
+}
+
+Environment ToolEnvironment(const Layout& l) {
+  Environment env = CurrentEnvironment();
+  // Rien de Visual Studio ne doit servir : la chaîne fournie et le CRT/SDK de xwin uniquement.
+  for (const wchar_t* v : {L"INCLUDE", L"LIB", L"LIBPATH", L"EXTERNAL_INCLUDE", L"VCINSTALLDIR",
+                           L"VCTOOLSINSTALLDIR", L"VCTOOLSREDISTDIR", L"VCTOOLSVERSION", L"VSINSTALLDIR",
+                           L"VISUALSTUDIOVERSION", L"DEVENVDIR", L"WINDOWSSDKDIR", L"WINDOWSSDKVERSION",
+                           L"WINDOWSSDKLIBVERSION", L"WINDOWSSDKBINPATH", L"WINDOWSSDKVERBINPATH",
+                           L"UNIVERSALCRTSDKDIR", L"UCRTVERSION", L"PLATFORM", L"CC", L"CXX",
+                           L"CMAKE_PREFIX_PATH", L"CMAKE_GENERATOR"}) {
+    env.erase(v);
+  }
+  const std::wstring windows = env.count(L"SYSTEMROOT") ? env[L"SYSTEMROOT"] : L"C:\\Windows";
+  env[L"PATH"] = (l.llvm / "bin").wstring() + L";" + (l.cmake / "bin").wstring() + L";" + l.ninja.wstring() +
+                 L";" + windows + L"\\System32;" + windows + L";" + windows +
+                 L"\\System32\\WindowsPowerShell\\v1.0";
+  // llvm-rc cherche les en-têtes des fichiers .rc dans INCLUDE.
+  std::wstring include;
+  std::error_code ec;
+  for (const auto& vc : fs::directory_iterator(l.msvc / "VC" / "Tools" / "MSVC", ec)) {
+    include += (vc.path() / "include").wstring() + L";";
+    break;
+  }
+  for (const auto& sdk : fs::directory_iterator(l.msvc / "Windows Kits" / "10" / "Include", ec)) {
+    for (const char* sub : {"ucrt", "um", "shared", "winrt"}) include += (sdk.path() / sub).wstring() + L";";
+    break;
+  }
+  env[L"INCLUDE"] = include;
+  return env;
+}
+
+}  // namespace
+
+const char* StepTitle(StepId id) {
+  switch (id) {
+    case StepId::kExtract: return "Lecture du jeu dans ton ISO";
+    case StepId::kMsvc: return "Bibliothèques Microsoft (téléchargement)";
+    case StepId::kConfigure: return "Préparation de la compilation";
+    case StepId::kCompile: return "Recompilation et compilation du jeu";
+    case StepId::kInstall: return "Installation";
+    default: return "";
+  }
+}
+
+Layout Layout::From(const fs::path& root) {
+  Layout l;
+  l.root = root;
+  l.kit = root / "kit";
+  l.project = l.kit / "project";
+  l.sdk = l.kit / "sdk";
+  l.llvm = l.kit / "tools" / "llvm";
+  l.cmake = l.kit / "tools" / "cmake";
+  l.ninja = l.kit / "tools" / "ninja";
+  l.xwin = l.kit / "tools" / "xwin";
+  l.data = root / "data";
+  l.msvc = l.data / "msvc";
+  l.build = l.data / "build";
+  l.game = root / "game";
+  l.config_file = root / "DiRT2Recomp.cfg";
+  l.log_file = root / "data" / "builder.log";
+  return l;
+}
+
+bool Layout::KitPresent(std::string& missing) const {
+  const fs::path required[] = {project / "CMakeLists.txt", project / "dirt2_manifest.toml",
+                               sdk / "bin" / "rexglue.exe", llvm / "bin" / "clang++.exe",
+                               llvm / "bin" / "lld-link.exe", cmake / "bin" / "cmake.exe",
+                               ninja / "ninja.exe", xwin / "xwin.exe"};
+  for (const auto& p : required) {
+    if (!fs::exists(p)) {
+      missing = Slashes(fs::relative(p, root));
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Layout::MsvcPresent() const {
+  std::error_code ec;
+  return fs::exists(msvc / "VC" / "Tools" / "MSVC", ec) && fs::exists(msvc / "Windows Kits" / "10" / "Lib", ec);
+}
+
+bool Layout::GamePresent() const {
+  return fs::exists(game / "dirt2.exe");
+}
+
+Settings Settings::Load(const fs::path& file) {
+  Settings s;
+  std::ifstream in(file, std::ios::binary);
+  std::string line;
+  while (std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    const auto eq = line.find('=');
+    if (eq == std::string::npos) continue;
+    const std::string k = line.substr(0, eq), v = line.substr(eq + 1);
+    if (k == "iso") s.iso = fs::path(Widen(v));
+    if (k == "sha1") s.sha1 = v;
+    if (k == "kit_built") s.kit_built = v;
+  }
+  return s;
+}
+
+void Settings::Save(const fs::path& file) const {
+  std::ofstream out(file, std::ios::binary | std::ios::trunc);
+  out << "iso=" << Narrow(iso.wstring()) << "\n";
+  out << "sha1=" << sha1 << "\n";
+  out << "kit_built=" << kit_built << "\n";
+}
+
+Builder::Builder(Layout layout) : layout_(std::move(layout)) {}
+
+Builder::~Builder() {
+  cancel_ = true;
+  if (worker_.joinable()) worker_.join();
+}
+
+std::string Builder::KitVersion() const {
+  std::ifstream in(layout_.kit / "VERSION.txt");
+  std::string line, version;
+  while (std::getline(in, line)) {
+    if (line.rfind("Commit", 0) == 0) {
+      version = line.substr(line.find(':') + 1);
+      while (!version.empty() && (version.front() == ' ')) version.erase(0, 1);
+      while (!version.empty() && (version.back() == '\r' || version.back() == ' ')) version.pop_back();
+    }
+  }
+  return version.empty() ? "inconnue" : version;
+}
+
+void Builder::Start(const IsoCheck& iso_check, const fs::path& iso) {
+  if (running_) return;
+  if (worker_.joinable()) worker_.join();
+  {
+    std::lock_guard lock(mutex_);
+    snap_ = Snapshot{};
+    log_.clear();
+    started_at_ = Now();
+  }
+  cancel_ = false;
+  running_ = true;
+  worker_ = std::thread(&Builder::Run, this, iso_check.xex, iso, iso_check.game.sha1);
+}
+
+Builder::Snapshot Builder::GetSnapshot() const {
+  std::lock_guard lock(mutex_);
+  Snapshot s = snap_;
+  s.log.assign(log_.begin(), log_.end());
+  s.elapsed_seconds = (snap_.finished ? snap_.elapsed_seconds : Now() - started_at_);
+  return s;
+}
+
+void Builder::SetStep(StepId id, StepState state) {
+  std::lock_guard lock(mutex_);
+  snap_.steps[int(id)] = state;
+  if (state == StepState::kRunning) {
+    snap_.current = id;
+    snap_.progress = -1.0f;
+  }
+}
+
+void Builder::SetStatus(const std::string& text, float progress) {
+  std::lock_guard lock(mutex_);
+  snap_.status = text;
+  snap_.progress = progress;
+}
+
+void Builder::Log(const std::string& line) {
+  {
+    std::lock_guard lock(mutex_);
+    log_.push_back(line);
+    while (log_.size() > kMaxLogLines) log_.pop_front();
+  }
+  std::ofstream(layout_.log_file, std::ios::app | std::ios::binary) << line << "\n";
+}
+
+void Builder::Fail(const std::string& error) {
+  Log("ERREUR : " + error);
+  std::lock_guard lock(mutex_);
+  snap_.steps[int(snap_.current)] = StepState::kFailed;
+  snap_.error = error;
+}
+
+bool Builder::RunTool(const std::vector<std::wstring>& args, const fs::path& cwd, bool parse_ninja) {
+  static const std::regex kNinja(R"(^\[(\d+)/(\d+)\])");
+  Log("> " + Narrow(QuoteCommandLine(args)));
+  auto result = RunProcess(
+      args, cwd, ToolEnvironment(layout_),
+      [&](const std::string& line) {
+        Log(line);
+        std::smatch m;
+        if (parse_ninja && std::regex_search(line, m, kNinja)) {
+          const float done = std::stof(m[1].str()), total = std::stof(m[2].str());
+          SetStatus(line.substr(m[0].length()), total > 0 ? done / total : -1.0f);
+        }
+      },
+      cancel_);
+  if (!result.started) {
+    Fail(result.error);
+    return false;
+  }
+  if (result.cancelled) return false;
+  if (result.exit_code != 0) {
+    Fail("La commande a échoué (code " + std::to_string(result.exit_code) + "). Le journal complet est dans " +
+         Slashes(layout_.log_file) + ".");
+    return false;
+  }
+  return true;
+}
+
+void Builder::Run(std::vector<std::uint8_t> xex, fs::path iso, std::string sha1) {
+  const Layout& l = layout_;
+  std::error_code ec;
+  fs::create_directories(l.data, ec);
+  Log("=== DiRT 2 Recomp — construction (kit " + KitVersion() + ") ===");
+
+  auto finish = [&](bool ok) {
+    std::lock_guard lock(mutex_);
+    snap_.finished = true;
+    snap_.succeeded = ok;
+    snap_.cancelled = cancel_.load() && !ok;
+    snap_.elapsed_seconds = Now() - started_at_;
+    running_ = false;
+  };
+  auto cancelled = [&] {
+    if (!cancel_) return false;
+    Log("Construction annulée.");
+    finish(false);
+    return true;
+  };
+
+  std::string missing;
+  if (!l.KitPresent(missing)) {
+    Fail("Fichier du kit manquant : " + missing + ". Décompresse à nouveau tout le .zip.");
+    return finish(false);
+  }
+  if (FreeSpace(l.root) < kRequiredFreeBytes) {
+    Fail("Il faut au moins 6 Go d'espace libre sur ce disque.");
+    return finish(false);
+  }
+
+  // 1. default.xex, lu dans l'ISO, pour la recompilation.
+  SetStep(StepId::kExtract, StepState::kRunning);
+  {
+    const fs::path dest = l.project / "assets" / "default.xex";
+    fs::create_directories(dest.parent_path(), ec);
+    std::ofstream out(dest, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(xex.data()), std::streamsize(xex.size()));
+    if (!out) {
+      Fail("Impossible d'écrire " + Slashes(dest) + ".");
+      return finish(false);
+    }
+    Log("default.xex : " + std::to_string(xex.size()) + " octets, SHA-1 " + sha1);
+  }
+  SetStep(StepId::kExtract, StepState::kDone);
+  if (cancelled()) return;
+
+  // 2. CRT MSVC et SDK Windows, téléchargés depuis Microsoft par xwin (licence acceptée par le joueur).
+  if (l.MsvcPresent()) {
+    SetStep(StepId::kMsvc, StepState::kSkipped);
+    Log("Bibliothèques Microsoft déjà présentes.");
+  } else {
+    SetStep(StepId::kMsvc, StepState::kRunning);
+    SetStatus("Téléchargement depuis les serveurs de Microsoft…", -1.0f);
+    bool ok = false;
+    for (const wchar_t* manifest : kMicrosoftManifests) {
+      fs::remove_all(l.msvc, ec);
+      ok = RunTool({(l.xwin / "xwin.exe").wstring(), L"--accept-license", L"--manifest-version", manifest, L"--temp",
+                    L"splat", L"--output", l.msvc.wstring(), L"--use-winsysroot-style",
+                    L"--preserve-ms-arch-notation", L"--disable-symlinks"},
+                   l.data, false);
+      if (ok || cancel_) break;
+      Log("Nouvel essai avec une autre version des bibliothèques…");
+      std::lock_guard lock(mutex_);
+      snap_.error.clear();
+      snap_.steps[int(StepId::kMsvc)] = StepState::kRunning;
+    }
+    if (cancelled()) return;
+    if (!ok || !l.MsvcPresent()) {
+      bool has_error;
+      {
+        std::lock_guard lock(mutex_);
+        has_error = !snap_.error.empty();
+      }
+      if (!has_error) Fail("Le téléchargement des bibliothèques Microsoft a échoué.");
+      return finish(false);
+    }
+    SetStep(StepId::kMsvc, StepState::kDone);
+  }
+
+  // 3. Configuration CMake avec la chaîne fournie.
+  SetStep(StepId::kConfigure, StepState::kRunning);
+  SetStatus("Configuration…", -1.0f);
+  {
+    const std::string sysroot = "-Xmicrosoft-windows-sys-root " + Slashes(ShortPath(l.msvc));
+    const std::string link = sysroot + " -fuse-ld=lld";
+    const fs::path bin = l.llvm / "bin";
+    std::vector<std::wstring> args = {
+        (l.cmake / "bin" / "cmake.exe").wstring(),
+        L"-S", l.project.wstring(),
+        L"-B", l.build.wstring(),
+        L"-G", L"Ninja",
+        L"-DCMAKE_BUILD_TYPE=Release",
+        L"-DCMAKE_MAKE_PROGRAM=" + Widen(Slashes(l.ninja / "ninja.exe")),
+        L"-DCMAKE_C_COMPILER=" + Widen(Slashes(bin / "clang.exe")),
+        L"-DCMAKE_CXX_COMPILER=" + Widen(Slashes(bin / "clang++.exe")),
+        L"-DCMAKE_RC_COMPILER=" + Widen(Slashes(bin / "llvm-rc.exe")),
+        L"-DCMAKE_AR=" + Widen(Slashes(bin / "llvm-ar.exe")),
+        L"-DCMAKE_LINKER=" + Widen(Slashes(bin / "lld-link.exe")),
+        L"-DCMAKE_C_FLAGS=" + Widen(sysroot),
+        L"-DCMAKE_CXX_FLAGS=" + Widen(sysroot),
+        L"-DCMAKE_EXE_LINKER_FLAGS=" + Widen(link),
+        L"-DCMAKE_SHARED_LINKER_FLAGS=" + Widen(link),
+        L"-DCMAKE_MODULE_LINKER_FLAGS=" + Widen(link),
+        L"-DCMAKE_PREFIX_PATH=" + Widen(Slashes(l.sdk)),
+    };
+    if (!RunTool(args, l.project, false)) {
+      if (cancelled()) return;
+      return finish(false);
+    }
+  }
+  SetStep(StepId::kConfigure, StepState::kDone);
+  if (cancelled()) return;
+
+  // 4. Recompilation du XEX puis compilation (ninja affiche [n/total]).
+  SetStep(StepId::kCompile, StepState::kRunning);
+  SetStatus("Recompilation du code du jeu…", -1.0f);
+  if (!RunTool({(l.cmake / "bin" / "cmake.exe").wstring(), L"--build", l.build.wstring()}, l.project, true)) {
+    if (cancelled()) return;
+    return finish(false);
+  }
+  SetStep(StepId::kCompile, StepState::kDone);
+  if (cancelled()) return;
+
+  // 5. Copie de l'exécutable et de ses fichiers dans game/ (les sauvegardes de game/user restent).
+  SetStep(StepId::kInstall, StepState::kRunning);
+  SetStatus("Installation…", -1.0f);
+  {
+    fs::path exe_dir;
+    for (auto it = fs::recursive_directory_iterator(l.build, ec); it != fs::recursive_directory_iterator(); ++it) {
+      if (it->path().filename() == "CMakeFiles") {
+        it.disable_recursion_pending();
+        continue;
+      }
+      if (it->path().filename() == "dirt2.exe") {
+        exe_dir = it->path().parent_path();
+        break;
+      }
+    }
+    if (exe_dir.empty()) {
+      Fail("dirt2.exe introuvable après la compilation.");
+      return finish(false);
+    }
+    fs::create_directories(l.game, ec);
+    int copied = 0;
+    for (const auto& e : fs::directory_iterator(exe_dir, ec)) {
+      const auto ext = e.path().extension().string();
+      const auto name = e.path().filename().string();
+      if (!e.is_regular_file()) continue;
+      if (ext == ".exe" || ext == ".dll" || name == "gamecontrollerdb.txt") {
+        fs::copy_file(e.path(), l.game / e.path().filename(), fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+          Fail("Copie impossible de " + name + " : " + ec.message() +
+               ". Le jeu est peut-être encore ouvert ?");
+          return finish(false);
+        }
+        ++copied;
+      }
+    }
+    // Runtime Visual C++ fourni avec le kit, à côté du jeu.
+    for (const auto& e : fs::directory_iterator(l.kit / "redist", ec)) {
+      if (e.path().extension() == ".dll") {
+        fs::copy_file(e.path(), l.game / e.path().filename(), fs::copy_options::overwrite_existing, ec);
+        if (!ec) ++copied;
+      }
+    }
+    Log("Installé : " + std::to_string(copied) + " fichiers dans " + Slashes(l.game));
+  }
+  SetStep(StepId::kInstall, StepState::kDone);
+
+  Settings s = Settings::Load(l.config_file);
+  s.iso = iso;
+  s.sha1 = sha1;
+  s.kit_built = KitVersion();
+  s.Save(l.config_file);
+  Log("Construction terminée.");
+  finish(true);
+}
+
+}  // namespace builder
