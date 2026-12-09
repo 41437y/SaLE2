@@ -28,6 +28,24 @@ dirt2.exe --title.game_root=<ISO> --log.categories.kernel=debug --log.categories
 
 ## Résolus
 
+### Décor lointain qui « clignote » (bâtiments au mauvais éclairage) — corrigé après v0.2.1
+
+Signalé par des testeurs depuis la v0.2.0 : des bâtiments du fond semblaient apparaître et
+disparaître. Une vidéo image par image a montré qu'ils changeaient d'aspect (façades claires et
+plates) pendant une ou deux images, environ 15 fois en 6 secondes.
+
+Cause : la relecture rapide (`gpu.xenos.readback_resolve = fast`, activée en v0.2.0 pour les
+lumières et l'eau) donnait au jeu la copie précédente d'un rendu sans vérifier que la carte
+graphique avait fini de la remplir. DiRT 2 relit certaines zones plusieurs fois par image : il
+recevait alors des données à moitié copiées ou trop anciennes.
+
+Correction (SDK `6aef82d`) : une copie d'un envoi précédent est attendue, une copie de l'envoi en
+cours n'est pas lue (le jeu garde la dernière copie complète). Coût mesuré : 90 → 86 images par
+seconde en course, contre un jeu très lent avec `readback_resolve = full`.
+
+Pour vérifier : ni `occlusion_query_enable = false` ni `frame_limit = 30` ne changeaient rien,
+`readback_resolve = full` faisait disparaître le défaut.
+
 ### Plantage à la fin des cinématiques en résolution de rendu 2x et plus — corrigé en v0.2.1
 
 En 2x, le jeu perdait le périphérique Direct3D 12 (`INVALID_CALL`) à la fin des cinématiques. La couche de
