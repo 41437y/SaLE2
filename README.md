@@ -28,7 +28,9 @@ git clone --recursive https://github.com/41437y/dirt2recomp
 
 ## État
 
-Phase 0 terminée (voir [docs/phase0-analyse.md](docs/phase0-analyse.md)). Phase 1 : démarrage jusqu'au menu.
+Phase 1 terminée : le jeu démarre, une course complète tourne à 30 fps stables (RTX 3060, D3D12), manette Xbox reconnue, sauvegardes fonctionnelles.
+
+Phase 2 en cours. Problèmes connus : ralentis de fin de course (`replay.pbf`) non écrits.
 
 ## Compiler (Windows)
 
