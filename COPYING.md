@@ -31,6 +31,28 @@ apply to all other parts of the combination. If you modify this program, you may
 exception to your version, but you are not obliged to do so; if you do not wish to, delete this
 exception statement from your version.
 
+## Permission supplémentaire pour NVIDIA DLSS (article 7 de la GPLv3)
+
+En tant que titulaires des droits sur ce programme, nous accordons aussi la permission suivante :
+vous pouvez combiner ce programme, ou un travail fondé sur lui, avec les bibliothèques d'exécution
+NVIDIA DLSS / NGX (par exemple `nvngx_dlss.dll`), fournies par NVIDIA sous leur propre licence, et
+distribuer la combinaison obtenue, sans que les termes de la GPL s'appliquent à ces bibliothèques
+et sans devoir en fournir le code source. Les termes de la GPL continuent de s'appliquer à toutes
+les autres parties de la combinaison, et ces bibliothèques restent soumises à la licence de NVIDIA.
+
+Si vous modifiez ce programme, vous pouvez étendre cette permission à votre version, sans y être
+obligé ; pour ne pas le faire, supprimez cette mention de votre version.
+
+### Additional permission for NVIDIA DLSS (GPLv3 section 7) — English
+
+As copyright holders of this program, we also give you permission to combine this program, or any
+work based on it, with the NVIDIA DLSS / NGX runtime libraries (such as `nvngx_dlss.dll`), provided
+by NVIDIA under their own license, and to convey the resulting combination, without the terms of the
+GPL applying to those libraries and without providing their source. The terms of the GPL continue to
+apply to all other parts of the combination, and those libraries remain under NVIDIA's license. If
+you modify this program, you may extend this exception to your version, but you are not obliged to
+do so; if you do not wish to, delete this exception statement from your version.
+
 ## Ce que la licence ne couvre pas
 
 - **Le jeu** : DiRT 2 et Colin McRae: DiRT 2 sont des marques et des œuvres de leurs détenteurs
