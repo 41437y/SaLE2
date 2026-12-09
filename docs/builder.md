@@ -1,0 +1,40 @@
+# Builder — compilation chez le joueur
+
+Objectif : comme Longshot, ne distribuer aucun code dérivé du jeu. Le joueur compile le jeu sur son
+PC à partir de son propre ISO, avec une chaîne d'outils portable, sans Visual Studio.
+
+## Étape 1 — preuve de compilation sans Visual Studio
+
+Chaîne portable, versions figées :
+
+| Outil | Version | Rôle | Origine |
+|---|---|---|---|
+| LLVM (clang, lld-link, llvm-rc, llvm-ar) | 22.1.8 | Compilateur, éditeur de liens, ressources | GitHub llvm/llvm-project (Apache 2.0) |
+| CMake | 4.5.1 | Configuration | GitHub Kitware/CMake |
+| Ninja | 1.13.2 | Exécution de la compilation | GitHub ninja-build/ninja |
+| xwin | 0.10.0 | Récupère le CRT MSVC et le SDK Windows | GitHub Jake-Shadle/xwin |
+| CRT MSVC + SDK Windows | VS 2026 (manifeste 18), repli VS 2022 | En-têtes et bibliothèques | Serveurs Microsoft, **licence acceptée par l'utilisateur** |
+
+Dans un **PowerShell normal** (pas la Developer PowerShell), depuis `F:\dirt2recomp` :
+```
+powershell -ExecutionPolicy Bypass -File tools\standalone\setup.ps1
+powershell -ExecutionPolicy Bypass -File tools\standalone\build.ps1
+```
+
+- `setup.ps1` installe tout dans `F:\dirt2-toolchain`. xwin affiche la licence de Microsoft et
+  attend « yes ».
+- `env.ps1` (chargé par `build.ps1`) retire toutes les variables de Visual Studio et réduit le PATH
+  aux outils portables, plus Git et Python.
+- Le preset `win-amd64-standalone` passe `-Xmicrosoft-windows-sys-root` à clang : les en-têtes et
+  bibliothèques viennent du dossier xwin, même si Visual Studio est installé sur la machine.
+- `build.ps1` compile dans `out\build\win-amd64-standalone`, chronomètre, puis vérifie qu'aucun
+  chemin Visual Studio ni SDK Windows installé n'apparaît dans `CMakeCache.txt` et les fichiers Ninja.
+
+Critère de réussite : `dirt2.exe` compilé ainsi lance une course comme la version Visual Studio.
+
+## Étapes suivantes
+
+2. Builder joueur : SDK et notre code précompilés et livrés ; chez le joueur, seuls la recompilation
+   du XEX (lu dans l'ISO) et la compilation du code du jeu ; chaîne réduite au strict nécessaire.
+3. Test chez un autre joueur.
+4. Vérification des conditions de la licence Microsoft pour le téléchargement par le joueur.

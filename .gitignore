@@ -58,3 +58,6 @@ Thumbs.db
 
 # Paquets générés par installer/package.ps1
 dist/
+
+# Chaîne portable (tools/standalone)
+dirt2-toolchain/

@@ -123,6 +123,21 @@
             "displayName": "macOS ARM64",
             "description": "Multi-config build for macOS ARM64 using Clang",
             "inherits": "mac-arm64-base"
+        },
+        {
+            "name": "win-amd64-standalone",
+            "displayName": "Windows AMD64 sans Visual Studio",
+            "description": "LLVM portable + CRT/SDK Windows récupérés par xwin (tools/standalone). Charger tools/standalone/env.ps1 avant.",
+            "inherits": "win-base",
+            "cacheVariables": {
+                "CMAKE_C_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT}",
+                "CMAKE_CXX_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT}",
+                "CMAKE_EXE_LINKER_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT} -fuse-ld=lld",
+                "CMAKE_SHARED_LINKER_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT} -fuse-ld=lld",
+                "CMAKE_MODULE_LINKER_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT} -fuse-ld=lld",
+                "CMAKE_RC_COMPILER": "llvm-rc",
+                "CMAKE_AR": "llvm-ar"
+            }
         }
     ],
     "buildPresets": [
@@ -143,6 +158,8 @@
         { "name": "mac-amd64-relwithdebinfo", "configurePreset": "mac-amd64", "configuration": "RelWithDebInfo" },
         { "name": "mac-arm64-debug", "configurePreset": "mac-arm64", "configuration": "Debug" },
         { "name": "mac-arm64-release", "configurePreset": "mac-arm64", "configuration": "Release" },
-        { "name": "mac-arm64-relwithdebinfo", "configurePreset": "mac-arm64", "configuration": "RelWithDebInfo" }
+        { "name": "mac-arm64-relwithdebinfo", "configurePreset": "mac-arm64", "configuration": "RelWithDebInfo" },
+        { "name": "win-amd64-standalone-debug", "configurePreset": "win-amd64-standalone", "configuration": "Debug" },
+        { "name": "win-amd64-standalone-release", "configurePreset": "win-amd64-standalone", "configuration": "Release" }
     ]
 }
