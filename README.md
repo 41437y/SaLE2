@@ -1,79 +1,88 @@
-# dirt2recomp
+# DiRT 2 Recomp
 
-Recompilation statique de **Colin McRae: DiRT 2** (Xbox 360) pour PC, basée sur le [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) et inspirée de la recomp Daytona USA (XBLA).
+Recompilation statique **non officielle** de *Colin McRae: DiRT 2* (Xbox 360) pour PC Windows, basée sur le
+[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk). Le code du jeu est traduit en C++ natif : aucun émulateur.
 
-> **Aucun fichier du jeu n'est fourni ni versionné ici.** Chaque joueur doit utiliser son propre exemplaire Xbox 360 du jeu.
+> **Aucun fichier du jeu n'est fourni.** Le jeu est construit sur ton PC, à partir de ton propre disque Xbox 360
+> (image ISO), pour ton usage personnel et sous ta responsabilité.
 >
-> Projet de fans non officiel, ni affilié ni approuvé par Codemasters ou Electronic Arts.
+> Projet de fans, ni affilié ni approuvé par Codemasters ou Electronic Arts.
 
-## Objectif
+*English summary below.*
 
-Jouer à deux à DiRT 2 dans les meilleures conditions possibles : image moderne, fluidité, contrôles complets et jeu en réseau.
+## Jouer
 
-Voir le cadrage complet : [docs/cadrage.md](docs/cadrage.md)
+1. Télécharge le dernier `DiRT2Recomp-Builder-….zip` dans les [**Releases**](../../releases).
+2. Décompresse-le dans un dossier simple, par exemple `C:\Jeux\DiRT2Recomp`.
+3. Lance **`DiRT2Recomp.exe`** et laisse-toi guider : dossiers d'installation, ton ISO, licence Microsoft, construction
+   (quelques minutes), puis **JOUER**.
 
-## Structure
+Il faut Windows 10 ou 11 (64 bits), une carte graphique DirectX 12, l'ISO de ton disque DiRT 2 Xbox 360,
+6 Go d'espace libre et une connexion Internet pour la première construction. Détails : [LISEZMOI](builder/LISEZMOI.txt).
 
-```
-thirdparty/rexglue-sdk/   SDK de recompilation (sous-module)
-config/                   configuration de recomp, patchs, adresses de fonctions
-src/                      runtime : rendu, entrées, réseau, menu en surimpression
-installer/                installeur (ISO -> jeu installé)
-docs/                     cadrage, notes d'analyse
-```
+## État — v0.1
 
-## Cloner
-
-```
-git clone --recursive https://github.com/41437y/dirt2recomp
-```
-
-## État
-
-Phases 0 à 2 terminées : le jeu démarre, une course complète tourne à 30 fps stables, rendu correct,
-son, manettes et sauvegardes fonctionnels.
+| Fonctionne | |
+|---|---|
+| Course complète, carrière, sauvegardes | ✅ |
+| 30 fps stables, rendu correct (éclairage, eau) | ✅ |
+| Son | ✅ |
+| Manettes Xbox (XInput), PlayStation, Switch et génériques (SDL) | ✅ |
+| Lecture directe de l'ISO, sans extraction | ✅ |
 
 Configurations testées :
 
 | Carte graphique | Manette | Résultat |
 |---|---|---|
-| NVIDIA RTX 3060 | Xbox 360 (XInput) | OK |
-| AMD Radeon RX 7800 XT | PS4 (SDL) | OK, via le paquet prêt à jouer |
+| NVIDIA GeForce RTX 3060 | Xbox 360 | OK |
+| AMD Radeon RX 7800 XT | PlayStation 4 | OK |
 
-Problème connu : ralentis de fin de course (`replay.pbf`) non écrits.
+Problèmes connus et limites de la v0.1 :
+- pas de ralenti de fin de course (le flashback pendant la course fonctionne) ;
+- 30 fps, résolution et format d'origine ;
+- pas encore de jeu en réseau.
 
-Builder joueur (`DiRT2Recomp.exe`) : fonctionnel. Le joueur choisit ses dossiers et son ISO, accepte la licence
-Microsoft ; le jeu est construit chez lui en ~3 min (RTX 3060), sans Visual Studio et sans code du jeu dans le
-kit. Voir [docs/builder.md](docs/builder.md). Prochaine étape : test chez un autre joueur.
+Feuille de route ([cadrage complet](docs/cadrage.md)) : menu en surimpression, ultrawide, 60 fps,
+DLSS / FSR / XeSS et génération d'images, **jeu à deux en System Link**, mods.
 
-## Compiler (Windows)
+Signaler un problème : onglet **Issues** → **New issue** (formulaire en français). Guide : [docs/testeurs.md](docs/testeurs.md).
 
-1. Visual Studio 2026 avec « Développement Desktop en C++ » et « Compilateur C++ Clang pour Windows ».
-2. Copier les fichiers extraits du jeu (dont `default.xex`) dans `assets/` (ignoré par git).
-3. Depuis une Developer PowerShell x64 :
-   ```
-   cmake --preset win-amd64
-   cmake --build --preset win-amd64-release
-   ```
-4. Lancer : `out\build\win-amd64\Release\dirt2.exe --title.game_root=assets`
+## Développement
 
-## Créer un paquet pour un ami
-
-Après une compilation, depuis la racine du dépôt :
 ```
-powershell -ExecutionPolicy Bypass -File installer\package.ps1
+git clone --recursive https://github.com/41437y/dirt2recomp
 ```
-Le paquet `dist\DiRT2Recomp-<date>-<commit>.zip` contient l'exécutable, ses DLL, le runtime Visual C++,
-un lanceur et une notice (`LISEZMOI.txt`). Ton ami décompresse, lance « Lancer DiRT 2.bat » et choisit
-**son propre ISO** : le jeu tourne directement depuis l'ISO, sans extraction.
 
-Le paquet ne contient aucun fichier du jeu, ni sauvegarde, ni journal. Il contient en revanche le code
-du jeu recompilé : ne le partage qu'avec des personnes qui possèdent DiRT 2.
+```
+builder/                  DiRT2Recomp.exe : builder + lanceur pour les joueurs (C++, Win32, D3D11, ImGui)
+src/, CMakeLists.txt      le projet ReXGlue (réglages par défaut, hooks)
+dirt2_manifest.toml       configuration de la recompilation
+tools/standalone/         chaîne de compilation portable, sans Visual Studio (LLVM, CMake, Ninja, xwin)
+tools/kit/make-kit.ps1    assemble le kit distribué (sans aucun code du jeu)
+thirdparty/rexglue-sdk/   SDK ReXGlue (sous-module)
+docs/                     cadrage, analyses, builder, procédure de publication
+```
 
-## Testeurs
+**Compiler le jeu** (les fichiers du jeu, dont `default.xex`, vont dans `assets/`, ignoré par git) :
+- avec Visual Studio 2026 et Clang, depuis une Developer PowerShell : `cmake --preset win-amd64` puis
+  `cmake --build --preset win-amd64-release` ;
+- sans Visual Studio : `tools\standalone\setup.ps1` puis `tools\standalone\build.ps1` (voir [docs/builder.md](docs/builder.md)).
 
-Guide d'installation et de test : [docs/testeurs.md](docs/testeurs.md).
-Signaler un problème : onglet **Issues** → **New issue**.
+Lancer : `out\build\win-amd64\Release\dirt2.exe --title.game_root=assets`
+
+**Créer le kit des joueurs** : `tools\kit\make-kit.ps1` → `dist\DiRT2Recomp-Builder-<date>-<commit>.zip`.
+Procédure complète : [docs/publier-une-version.md](docs/publier-une-version.md).
+
+Analyses : [phase 0](docs/phase0-analyse.md) (XEX, imports, System Link), [builder et licence Microsoft](docs/builder.md).
+
+## English summary
+
+Unofficial static recompilation of *Colin McRae: DiRT 2* (Xbox 360) for Windows PCs, built on the ReXGlue SDK.
+**No game files are provided**: download the builder from the Releases page, point it to an ISO of **your own**
+Xbox 360 disc, accept the Microsoft license for the build libraries it downloads, and the game is compiled on your
+PC in a few minutes. Version 0.1 runs full races at a stable 30 fps with correct rendering, sound, saves and
+Xbox / PlayStation controllers. Next: overlay menu, ultrawide, 60 fps, upscalers, two-player System Link.
+Not affiliated with or endorsed by Codemasters or Electronic Arts.
 
 ## Licence
 

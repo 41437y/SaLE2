@@ -11,8 +11,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: Contenu de VERSION.txt (ligne « Commit »), ou nom du .zip.
-      placeholder: DiRT2Recomp-20261209-e013c06
+      description: Nom du .zip téléchargé, ou ligne « Commit » de kit\VERSION.txt.
+      placeholder: DiRT2Recomp-Builder-20261209-1885d7c
     validations:
       required: true
   - type: dropdown
@@ -27,6 +27,7 @@ body:
         - Manette / commandes
         - Sauvegardes
         - Réseau / jeu à deux
+        - Construction (DiRT2Recomp.exe)
         - Lanceur / installation
         - Autre
     validations:
