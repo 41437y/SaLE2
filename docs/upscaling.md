@@ -36,7 +36,27 @@ le jeu (par exemple rendu 720p affiché en 1440p ou en 3440x1440). À résolutio
 - [ ] coût en images par seconde par rapport à `bilinear`
 - [ ] pas d'artefacts sur le HUD et les menus (l'effet s'applique à toute l'image)
 
-## 4b — Upscaling temporel : DLSS, FSR 3.1, XeSS, génération d'images (à faire)
+## 4b — Upscaling temporel : DLSS, FSR 3.1, XeSS, génération d'images (en cours)
 
 Demande des vecteurs de mouvement, la profondeur, le jitter de caméra et un HUD
-séparé : capture RenderDoc puis étude du rendu de DiRT 2 avant de commencer.
+séparé.
+
+### Structure d'une image de DiRT 2 (capture RenderDoc, course, 1x, 2026-12-09)
+
+Capture `a-frame3654.rdc` (une image complète, jeu limité à 30 images/s), analysée avec
+`tools/renderdoc/analyse_frame.py` :
+
+1. Ombres (1024x1024, profondeur seule) et reflets (256x256, 128x128).
+2. **Scène 3D 1280x720, MSAA 4x, en deux bandes** (1280x464 puis 1280x208, cible
+   `RT @ 0t, <32t>, 4xMSAA, k_8_8_8_8`, profondeur `kD24FS8` à 1024t) : tuilage prédictif
+   de la Xbox 360 ; chaque bande est résolue en texture par des dispatch + copies.
+3. Chaîne HDR / bloom / luminance en 16F (320x180 … 1x1).
+4. **Composition finale 1280x720** (cible `RT @ 0t, <16t>, 1xMSAA, k_8_8_8_8`) :
+   - **EID 7044 `DrawIndexedInstanced(28800, 1)`** : grille plein écran qui applique les
+     effets de fin d'image (dont le flou de mouvement). **Image complète, sans HUD.**
+   - **EID 7055 et suivants** : éléments du HUD (`DrawInstanced(6, 1)` précédés de
+     `CopyBufferRegion`), jusqu'à EID 7360, avec une copie de l'image en 7155-7169.
+5. Copie finale et Present (2560x1440).
+
+**Point d'insertion de DLSS : juste après la grille plein écran (EID 7044), avant le
+premier élément du HUD.** Limite : le flou de mouvement est déjà appliqué à ce stade.
