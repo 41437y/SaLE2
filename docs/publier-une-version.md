@@ -19,6 +19,17 @@ Décompresse le zip dans un dossier neuf, lance `DiRT2Recomp.exe`, fais tout le 
 licence, construction) puis une course. Vérifie aussi que `dirt2.exe` se lance directement depuis le
 dossier du jeu.
 
+**Toujours tester aussi sur un Windows sans Visual Studio** (la plupart des joueurs n'en ont pas). Sur ton
+PC, Visual Studio a masqué en v0.1.0 un fichier manquant (`msvcrtd.lib`) qui bloquait un testeur :
+- le plus simple : **Windows Sandbox** (Windows 10/11 Pro : *Activer ou désactiver des fonctionnalités
+  Windows* → *Windows Sandbox*), une session Windows vierge qui s'efface à la fermeture. Copie-y le zip
+  et l'ISO, et fais la construction jusqu'au bout (le jeu lui-même n'a pas besoin d'y tourner) ;
+- sinon, demande à un testeur sans Visual Studio de faire la construction avant de publier.
+
+Garde-fous déjà en place : le lanceur vide les variables de Visual Studio, ne donne à l'éditeur de liens que
+les bibliothèques de xwin, fait les essais de CMake en Release, et s'arrête avec un message si la
+configuration référence un Visual Studio ou un SDK Windows installé.
+
 ## 3. Publier sur GitHub
 
 1. **Releases** → **Draft a new release**.

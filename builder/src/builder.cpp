@@ -1,5 +1,6 @@
 #include "builder.h"
 
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -69,6 +70,32 @@ Environment ToolEnvironment(const Layout& l) {
   }
   env[L"LIB"] = lib;
   return env;
+}
+
+// Cherche dans un fichier de construction un chemin vers un Visual Studio ou un SDK Windows
+// installés. La construction ne doit utiliser que la chaîne du kit : sinon elle marche chez qui a
+// Visual Studio et échoue chez les autres (msvcrtd.lib manquant chez un testeur, v0.1.0).
+// Les dossiers de xwin s'appellent aussi « Windows Kits », d'où les chemins complets.
+bool UsesInstalledVisualStudio(const fs::path& file, std::string& hit) {
+  std::ifstream in(file);
+  if (!in) return false;
+  static const char* const kMarkers[] = {
+      "microsoft visual studio",           "program files (x86)/windows kits",
+      "program files (x86)\\windows kits", "program files/windows kits",
+      "program files\\windows kits",
+  };
+  std::string line;
+  while (std::getline(in, line)) {
+    std::string lower = line;
+    for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const char* marker : kMarkers) {
+      if (lower.find(marker) != std::string::npos) {
+        hit = line.size() > 200 ? line.substr(0, 200) + "..." : line;
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 }  // namespace
@@ -481,6 +508,15 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
     };
     if (!RunTool(args, l.project, false)) {
       if (cancelled()) return;
+      return finish(false);
+    }
+  }
+  {
+    std::string hit;
+    if (UsesInstalledVisualStudio(l.build / "CMakeCache.txt", hit)) {
+      Log("Visual Studio ou SDK Windows installé détecté : " + hit);
+      Fail("La configuration utilise un Visual Studio ou un SDK Windows installé au lieu des "
+           "outils du kit. Envoie construction\\builder.log au mainteneur.");
       return finish(false);
     }
   }

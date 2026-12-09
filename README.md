@@ -20,7 +20,7 @@ Recompilation statique **non officielle** de *Colin McRae: DiRT 2* (Xbox 360) po
 Il faut Windows 10 ou 11 (64 bits), une carte graphique DirectX 12, l'ISO de ton disque DiRT 2 Xbox 360,
 6 Go d'espace libre et une connexion Internet pour la première construction. Détails : [LISEZMOI](builder/LISEZMOI.txt).
 
-## État — v0.1
+## État — v0.2
 
 | Fonctionne | |
 |---|---|
@@ -29,6 +29,9 @@ Il faut Windows 10 ou 11 (64 bits), une carte graphique DirectX 12, l'ISO de ton
 | Son | ✅ |
 | Manettes Xbox (XInput), PlayStation, Switch et génériques (SDL) | ✅ |
 | Lecture directe de l'ISO, sans extraction | ✅ |
+| Menu en surimpression (F10 ou Back + Start) : affichage, upscaling, performances, langue | ✅ |
+| Upscaling AMD FidelityFX FSR 1 et CAS (Direct3D 12) | ✅ |
+| Langue du jeu au choix, ou celle de Windows | ✅ |
 
 Configurations testées :
 
@@ -37,14 +40,14 @@ Configurations testées :
 | NVIDIA GeForce RTX 3060 | Xbox 360 | OK |
 | AMD Radeon RX 7800 XT | PlayStation 4 | OK |
 
-Problèmes connus et limites de la v0.1 ([détails](docs/problemes-connus.md)) :
+Problèmes connus et limites de la v0.2 ([détails](docs/problemes-connus.md)) :
 - pas de ralenti de fin de course (le flashback pendant la course fonctionne) — partition cache de la Xbox 360
   non fournie, correction reportée ;
-- 30 fps, résolution et format d'origine ;
+- 30 fps et format 16:9 d'origine (bandes noires en ultrawide) ;
 - pas encore de jeu en réseau.
 
-Feuille de route ([cadrage complet](docs/cadrage.md)) : menu en surimpression, ultrawide, 60 fps,
-DLSS / FSR / XeSS et génération d'images, **jeu à deux en System Link**, mods.
+Feuille de route ([cadrage complet](docs/cadrage.md)) : ultrawide, 60 fps, DLSS / FSR 3 / XeSS et
+génération d'images, **jeu à deux en System Link**, mods.
 
 Signaler un problème : onglet **Issues** → **New issue** (formulaire en français). Guide : [docs/testeurs.md](docs/testeurs.md).
 
@@ -82,7 +85,7 @@ Unofficial static recompilation of *Colin McRae: DiRT 2* (Xbox 360) for Windows 
 **No game files are provided**: download the builder from the Releases page, point it to an ISO of **your own**
 Xbox 360 disc, accept the Microsoft license for the build libraries it downloads, and the game is compiled on your
 PC in a few minutes. Version 0.1 runs full races at a stable 30 fps with correct rendering, sound, saves and
-Xbox / PlayStation controllers. Next: overlay menu, ultrawide, 60 fps, upscalers, two-player System Link.
+Xbox / PlayStation controllers, an overlay menu (F10) and FSR 1 / CAS upscaling. Next: ultrawide, 60 fps, DLSS / FSR 3 / XeSS, two-player System Link.
 Not affiliated with or endorsed by Codemasters or Electronic Arts.
 
 ## Licence
