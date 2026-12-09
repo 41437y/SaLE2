@@ -9,6 +9,7 @@
 #endif
 #include <windows.h>
 #include <d3d11.h>
+#include <shellapi.h>
 
 #include <cmath>
 #include <cstdio>
@@ -133,7 +134,8 @@ struct Ui {
   bool accept_unknown = false;
   bool license_accepted = false;
   std::string kit_missing;
-  std::string message;  // information ponctuelle sur l'accueil
+  std::string message;         // information ponctuelle sur l'accueil
+  std::string folders_error;   // échec de préparation d'un dossier
 };
 
 std::string FormatDuration(double s) {
@@ -326,6 +328,12 @@ bool FolderRow(Ui& ui, const char* id, const char* label, const char* help, fs::
   const bool enough = free >= needed;
   ImGui::TextColored(enough ? kDim : kBad, "Espace libre : %s (il faut %s)", FormatBytes(free).c_str(),
                      FormatBytes(needed).c_str());
+  std::error_code ec;
+  if (!fs::exists(shown, ec) || !IsWritable(shown)) {
+    ImGui::TextColored(kDim, "%s", fs::exists(shown, ec)
+                                     ? "Dossier protégé : Windows demandera une autorisation administrateur, une seule fois."
+                                     : "Ce dossier sera créé (avec une autorisation administrateur si Windows l'exige).");
+  }
   if (HasNonAscii(shown)) {
     ColoredParagraph(kWarn, "Ce chemin contient des accents ou des caractères spéciaux : certains outils de "
                             "compilation les gèrent mal. Préfère un chemin simple, comme C:\\Jeux\\DiRT2.");
@@ -347,7 +355,25 @@ void PageFolders(Ui& ui) {
                   &ui.settings.clean_after);
   ImGui::Spacing();
   ImGui::Spacing();
+  if (!ui.folders_error.empty()) {
+    ColoredParagraph(kBad, ui.folders_error);
+    ImGui::Spacing();
+  }
   if (BigButton(ui, "Continuer")) {
+    ui.folders_error.clear();
+    const Layout next = Layout::From(ui.root, ui.settings);
+    for (const auto& [dir, label] : {std::pair{next.game, "du jeu"}, std::pair{next.cache, "du cache"}}) {
+      std::error_code ec;
+      fs::create_directories(dir, ec);
+      if (fs::is_directory(dir, ec) && IsWritable(dir)) continue;
+      // Dossier protégé (Program Files…) : création et droits d'écriture accordés une fois, en administrateur.
+      if (!RequestPreparedDirectory(ui.hwnd, dir)) {
+        ui.folders_error = std::string("Le dossier ") + label + " n'a pas pu être préparé : " + Narrow(dir.wstring()) +
+                           ". Accepte la demande d'autorisation de Windows, ou choisis un autre dossier.";
+        break;
+      }
+    }
+    if (!ui.folders_error.empty()) return;
     ui.settings.Save(ui.layout.config_file);
     ui.layout = Layout::From(ui.root, ui.settings);
     const bool ready = ui.layout.GamePresent() && !ui.settings.iso.empty();
@@ -571,6 +597,17 @@ void ApplyStyle(float scale) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+  // Mode administrateur à usage unique : préparer un dossier protégé, puis quitter.
+  {
+    int argc = 0;
+    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argv && argc >= 3 && std::wstring(argv[1]) == L"--prepare-dir") {
+      const int code = PrepareDirectoryElevated(argv[2]);
+      LocalFree(argv);
+      return code;
+    }
+    if (argv) LocalFree(argv);
+  }
   ImGui_ImplWin32_EnableDpiAwareness();
   const float scale = ImGui_ImplWin32_GetDpiScaleForMonitor(MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY));
 

@@ -50,6 +50,17 @@ std::filesystem::path AskForIso(void* owner_hwnd);
 std::filesystem::path AskForFolder(void* owner_hwnd, const std::wstring& title,
                                    const std::filesystem::path& initial);
 
+// Dossiers Windows standard.
+std::filesystem::path ProgramFilesDirectory();   // C:\\Program Files
+std::filesystem::path LocalAppDataDirectory();   // %LOCALAPPDATA%
+
+// Crée le dossier et donne aux utilisateurs le droit d'y écrire (icacls). À lancer en administrateur.
+int PrepareDirectoryElevated(const std::filesystem::path& dir);
+
+// Relance cet exécutable en administrateur (UAC) avec --prepare-dir <dir> et attend la fin.
+// Renvoie false si le joueur refuse ou si la préparation échoue.
+bool RequestPreparedDirectory(void* owner_hwnd, const std::filesystem::path& dir);
+
 // Vrai si l'on peut créer un fichier dans ce dossier.
 bool IsWritable(const std::filesystem::path& dir);
 

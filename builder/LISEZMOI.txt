@@ -17,10 +17,13 @@ INSTALLER
 1. Décompresse tout le .zip dans un dossier de ton choix, par exemple C:\Jeux\DiRT2Recomp
    (pas dans C:\Program Files).
 2. Lance DiRT2Recomp.exe.
-3. Choisis où installer :
-   - le dossier du jeu : le jeu, tes sauvegardes et ce qui sert à le construire (6 Go) ;
-   - le dossier du cache : les fichiers temporaires du jeu pendant qu'il tourne.
-   Évite les chemins avec accents (par exemple C:\Jeux\DiRT2).
+3. Choisis où installer (les valeurs proposées conviennent) :
+   - le dossier du jeu : C:\Program Files\DiRT2PC par défaut. Le jeu, tes sauvegardes et ce
+     qui sert à le construire (6 Go). Windows demande une fois une autorisation administrateur
+     pour créer ce dossier et permettre au jeu d'y écrire ;
+   - le dossier du cache : %LOCALAPPDATA%\DiRT2PC par défaut. Les fichiers temporaires du jeu
+     pendant qu'il tourne.
+   Évite les chemins avec accents.
 4. Choisis ton ISO. Le programme vérifie que c'est bien DiRT 2 et reconnaît sa version.
 5. Accepte la licence de Microsoft : les bibliothèques nécessaires à la compilation sont
    téléchargées depuis les serveurs de Microsoft (environ 1,5 Go, une seule fois).

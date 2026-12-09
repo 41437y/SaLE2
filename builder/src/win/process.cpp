@@ -10,6 +10,7 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shobjidl.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <cwchar>
@@ -254,6 +255,75 @@ std::filesystem::path AskForFolder(void* owner_hwnd, const std::wstring& title,
   }
   dialog->Release();
   return result;
+}
+
+namespace {
+
+std::filesystem::path KnownFolder(REFKNOWNFOLDERID id, const wchar_t* fallback_env) {
+  PWSTR path = nullptr;
+  std::filesystem::path result;
+  if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &path))) result = path;
+  if (path) CoTaskMemFree(path);
+  if (result.empty()) {
+    wchar_t buf[MAX_PATH];
+    if (GetEnvironmentVariableW(fallback_env, buf, MAX_PATH)) result = buf;
+  }
+  return result;
+}
+
+}  // namespace
+
+std::filesystem::path ProgramFilesDirectory() {
+  return KnownFolder(FOLDERID_ProgramFiles, L"ProgramFiles");
+}
+
+std::filesystem::path LocalAppDataDirectory() {
+  return KnownFolder(FOLDERID_LocalAppData, L"LOCALAPPDATA");
+}
+
+int PrepareDirectoryElevated(const std::filesystem::path& dir) {
+  std::error_code ec;
+  std::filesystem::create_directories(dir, ec);
+  if (!std::filesystem::is_directory(dir, ec)) return 2;
+  // *S-1-5-32-545 = groupe « Utilisateurs », quelle que soit la langue de Windows.
+  // (OI)(CI)M : modification, héritée par les fichiers et sous-dossiers.
+  wchar_t system[MAX_PATH] = L"C:\\Windows\\System32";
+  GetSystemDirectoryW(system, MAX_PATH);
+  const std::wstring icacls = std::wstring(system) + L"\\icacls.exe";
+  std::wstring cmd = QuoteCommandLine({icacls, dir.wstring(), L"/grant", L"*S-1-5-32-545:(OI)(CI)M", L"/T", L"/Q"});
+  STARTUPINFOW si{};
+  si.cb = sizeof si;
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+    return 3;
+  }
+  WaitForSingleObject(pi.hProcess, INFINITE);
+  DWORD code = 1;
+  GetExitCodeProcess(pi.hProcess, &code);
+  CloseHandle(pi.hThread);
+  CloseHandle(pi.hProcess);
+  return int(code);
+}
+
+bool RequestPreparedDirectory(void* owner_hwnd, const std::filesystem::path& dir) {
+  wchar_t self[32768];
+  const DWORD n = GetModuleFileNameW(nullptr, self, DWORD(std::size(self)));
+  if (n == 0 || n >= std::size(self)) return false;
+  const std::wstring params = QuoteCommandLine({L"--prepare-dir", dir.wstring()});
+  SHELLEXECUTEINFOW info{};
+  info.cbSize = sizeof info;
+  info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+  info.hwnd = static_cast<HWND>(owner_hwnd);
+  info.lpVerb = L"runas";
+  info.lpFile = self;
+  info.lpParameters = params.c_str();
+  info.nShow = SW_HIDE;
+  if (!ShellExecuteExW(&info) || !info.hProcess) return false;  // refus de l'UAC
+  WaitForSingleObject(info.hProcess, INFINITE);
+  DWORD code = 1;
+  GetExitCodeProcess(info.hProcess, &code);
+  CloseHandle(info.hProcess);
+  return code == 0 && IsWritable(dir);
 }
 
 bool IsWritable(const std::filesystem::path& dir) {

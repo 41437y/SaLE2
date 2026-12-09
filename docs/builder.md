@@ -58,7 +58,12 @@ kit/redist/                runtime Visual C++ (déploiement local)
 kit/tools/llvm/            clang, clang++, lld-link, llvm-rc, llvm-ar + lib/clang (en-têtes)
 kit/tools/cmake/, ninja/, xwin/
 ```
-Le kit n'est jamais modifié. Chez le joueur, deux dossiers qu'il choisit au premier lancement :
+Le kit n'est jamais modifié. Chez le joueur, deux dossiers qu'il choisit au premier lancement, proposés
+par défaut à `C:\Program Files\DiRT2PC` (jeu) et `%LOCALAPPDATA%\DiRT2PC` (cache). Si un dossier n'est pas
+accessible en écriture (Program Files), DiRT2Recomp.exe se relance une fois en administrateur
+(`--prepare-dir`, demande UAC) pour le créer et accorder au groupe Utilisateurs le droit de modification
+(`icacls *S-1-5-32-545:(OI)(CI)M`) ; ensuite, construction, sauvegardes et configuration du jeu fonctionnent
+sans droits administrateur.
 
 ```
 <dossier du jeu>\                       dirt2.exe, DLL, user\ (sauvegardes), logs\

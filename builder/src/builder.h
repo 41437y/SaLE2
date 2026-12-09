@@ -16,8 +16,8 @@ namespace builder {
 // Réglages mémorisés entre deux lancements (DiRT2Recomp.cfg, à côté de l'exe).
 struct Settings {
   std::filesystem::path iso;
-  std::filesystem::path game_dir;   // vide : <dossier de l'exe>\game
-  std::filesystem::path cache_dir;  // vide : <dossier de l'exe>\data
+  std::filesystem::path game_dir;   // le jeu et sa construction ; vide : Program Files\DiRT2PC
+  std::filesystem::path cache_dir;  // fichiers temporaires du jeu en marche ; vide : %LOCALAPPDATA%\DiRT2PC
   bool clean_after = false;         // effacer les fichiers de compilation après une construction réussie
   std::string sha1;                 // empreinte du default.xex construit
   std::string kit_built;            // version du kit qui a construit le jeu

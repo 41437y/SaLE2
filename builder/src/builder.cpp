@@ -72,11 +72,13 @@ const char* StepTitle(StepId id) {
 }
 
 fs::path Layout::DefaultGameDir(const fs::path& root) {
-  return root / "game";
+  const fs::path base = ProgramFilesDirectory();
+  return base.empty() ? root / "game" : base / "DiRT2PC";
 }
 
 fs::path Layout::DefaultCacheDir(const fs::path& root) {
-  return root / "cache";
+  const fs::path base = LocalAppDataDirectory();
+  return base.empty() ? root / "cache" : base / "DiRT2PC";
 }
 
 Layout Layout::From(const fs::path& root, const Settings& settings) {
@@ -365,7 +367,7 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
     fs::create_directories(dir, ec);
     if (!IsWritable(dir)) {
       Fail(std::string("Impossible d'écrire dans le dossier ") + label + " : " + Slashes(dir) +
-           ". Choisis-en un autre (pas dans C:\\Program Files).");
+           ". Retourne à la page des dossiers pour l'autoriser ou en choisir un autre.");
       return finish(false);
     }
   }
