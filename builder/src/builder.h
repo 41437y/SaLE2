@@ -47,6 +47,10 @@ struct Layout {
   bool GamePresent() const;
 };
 
+// Écrit l'ISO et le cache dans <jeu>\\dirt2.toml (fichier de configuration du jeu), pour que
+// dirt2.exe fonctionne aussi lancé directement. Les autres réglages du fichier sont conservés.
+bool WriteGameConfig(const Layout& layout, const std::filesystem::path& iso, std::string& error);
+
 enum class StepId { kExtract, kMsvc, kConfigure, kCompile, kInstall, kCount };
 
 const char* StepTitle(StepId id);

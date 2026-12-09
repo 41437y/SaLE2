@@ -153,6 +153,85 @@ void Settings::Save(const fs::path& file) const {
   out << "kit_built=" << kit_built << "\n";
 }
 
+namespace {
+
+std::string TomlString(const std::string& v) {
+  std::string out = "\"";
+  for (char c : v) {
+    if (c == '\\' || c == '"') out += '\\';
+    out += c;
+  }
+  return out + "\"";
+}
+
+// Remplace ou ajoute « key = value » dans la table [table] d'un fichier TOML simple.
+void SetTomlValue(std::vector<std::string>& lines, const std::string& table, const std::string& key,
+                  const std::string& value) {
+  const std::string header = "[" + table + "]";
+  const std::string assignment = key + " = " + value;
+  std::string current;
+  int table_line = -1;
+  for (int i = 0; i < int(lines.size()); ++i) {
+    std::string t = lines[i];
+    t.erase(0, t.find_first_not_of(" \t"));
+    if (!t.empty() && t[0] == '[') {
+      current = t.substr(0, t.find(']') + 1);
+      if (current == header) table_line = i;
+      continue;
+    }
+    if (current == header && t.rfind(key, 0) == 0) {
+      const auto rest = t.substr(key.size());
+      const auto eq = rest.find_first_not_of(" \t");
+      if (eq != std::string::npos && rest[eq] == '=') {
+        lines[i] = assignment;
+        return;
+      }
+    }
+  }
+  if (table_line < 0) {
+    if (!lines.empty() && !lines.back().empty()) lines.push_back("");
+    lines.push_back(header);
+    lines.push_back(assignment);
+    return;
+  }
+  // Fin de la table : ligne de la table suivante, ou fin du fichier.
+  int insert_at = int(lines.size());
+  for (int i = table_line + 1; i < int(lines.size()); ++i) {
+    std::string t = lines[i];
+    t.erase(0, t.find_first_not_of(" \t"));
+    if (!t.empty() && t[0] == '[') {
+      insert_at = i;
+      break;
+    }
+  }
+  while (insert_at > table_line + 1 && lines[insert_at - 1].empty()) --insert_at;
+  lines.insert(lines.begin() + insert_at, assignment);
+}
+
+}  // namespace
+
+bool WriteGameConfig(const Layout& layout, const fs::path& iso, std::string& error) {
+  const fs::path file = layout.game / "dirt2.toml";
+  std::vector<std::string> lines;
+  {
+    std::ifstream in(file, std::ios::binary);
+    std::string line;
+    while (std::getline(in, line)) {
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      lines.push_back(line);
+    }
+  }
+  SetTomlValue(lines, "title", "game_root", TomlString(Narrow(iso.wstring())));
+  SetTomlValue(lines, "app", "cache_root", TomlString(Narrow(layout.cache.wstring())));
+  std::ofstream out(file, std::ios::binary | std::ios::trunc);
+  for (const auto& l : lines) out << l << "\n";
+  if (!out) {
+    error = "Impossible d'écrire " + Slashes(file);
+    return false;
+  }
+  return true;
+}
+
 Builder::Builder(Layout layout) : layout_(std::move(layout)) {}
 
 Builder::~Builder() {
@@ -446,6 +525,14 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
   }
   SetStep(StepId::kInstall, StepState::kDone);
 
+  {
+    std::string error;
+    if (!WriteGameConfig(l, settings.iso, error)) {
+      Fail(error);
+      return finish(false);
+    }
+    Log("Configuration du jeu écrite : " + Slashes(l.game / "dirt2.toml"));
+  }
   if (settings.clean_after) {
     // Les bibliothèques Microsoft restent : la prochaine construction n'aura pas à les retélécharger.
     fs::remove_all(l.build, ec);

@@ -244,6 +244,8 @@ void PlayGame(Ui& ui) {
     ui.page = Page::kIso;
     return;
   }
+  std::string config_error;
+  WriteGameConfig(ui.layout, ui.settings.iso, config_error);  // garde dirt2.toml à jour pour un lancement direct
   const std::wstring root = L"--title.game_root=" + ui.settings.iso.wstring();
   std::error_code ec;
   fs::create_directories(ui.layout.cache, ec);
@@ -348,7 +350,12 @@ void PageFolders(Ui& ui) {
   if (BigButton(ui, "Continuer")) {
     ui.settings.Save(ui.layout.config_file);
     ui.layout = Layout::From(ui.root, ui.settings);
-    ui.page = (ui.layout.GamePresent() && !ui.settings.iso.empty()) ? Page::kHome : Page::kIso;
+    const bool ready = ui.layout.GamePresent() && !ui.settings.iso.empty();
+    if (ready) {
+      std::string config_error;
+      WriteGameConfig(ui.layout, ui.settings.iso, config_error);
+    }
+    ui.page = ready ? Page::kHome : Page::kIso;
   }
 }
 
