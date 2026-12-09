@@ -99,6 +99,30 @@ bool UsesInstalledVisualStudio(const fs::path& file, std::string& hit) {
   return false;
 }
 
+// Valeur d'une entrée du cache CMake (« NOM:TYPE=valeur »), vide si absente.
+std::string CachedValue(const fs::path& file, const std::string& name) {
+  std::ifstream in(file);
+  std::string line;
+  while (std::getline(in, line)) {
+    if (line.rfind(name + ":", 0) != 0) continue;
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos) return {};
+    std::string value = line.substr(eq + 1);
+    while (!value.empty() && (value.back() == '\r' || value.back() == ' ')) value.pop_back();
+    return value;
+  }
+  return {};
+}
+
+bool SamePath(std::string a, std::string b) {
+  for (std::string* s : {&a, &b}) {
+    for (char& c : *s) {
+      c = c == '\\' ? '/' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+  }
+  return a == b;
+}
+
 }  // namespace
 
 const char* StepTitle(StepId id) {
@@ -612,6 +636,25 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings, bool dlss_on
     const std::string sysroot = "-Xmicrosoft-windows-sys-root " + root_path;
     const std::string link = sysroot + " -fuse-ld=lld";
     const fs::path bin = l.llvm / "bin";
+    // Une construction faite avec un autre kit (autre dossier, autre SDK) laisse dans le
+    // cache CMake les chemins de l'ancien kit, que CMake ne remplace pas : on repart de zéro.
+    const fs::path cache = l.build / "CMakeCache.txt";
+    if (fs::exists(cache)) {
+      const std::string old_cxx = CachedValue(cache, "CMAKE_CXX_COMPILER");
+      const std::string old_sdk = CachedValue(cache, "CMAKE_PREFIX_PATH");
+      if (!SamePath(old_cxx, Slashes(bin / "clang++.exe")) ||
+          !SamePath(old_sdk, Slashes(l.sdk))) {
+        Log("Construction précédente faite avec un autre kit (" + old_cxx +
+            ") : les fichiers de compilation sont refaits.");
+        std::error_code ec;
+        fs::remove_all(l.build, ec);
+        if (ec) {
+          Fail("Impossible de vider " + Slashes(l.build) + " : " + ec.message() +
+               ". Ferme le jeu s'il est ouvert, puis réessaie.");
+          return finish(false);
+        }
+      }
+    }
     std::vector<std::wstring> args = {
         (l.cmake / "bin" / "cmake.exe").wstring(),
         L"-S", l.project.wstring(),
