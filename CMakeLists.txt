@@ -28,12 +28,13 @@ add_library(dirt2_common OBJECT ${DIRT2_HOST_SOURCES})
 rexglue_setup_host_library(dirt2_common)
 
 if (WIN32)
-  add_executable(dirt2 WIN32 src/main.cpp)
+  add_executable(dirt2 WIN32 src/main.cpp src/menu/dirt2_menu.cpp)
 else ()
-  add_executable(dirt2 src/main.cpp)
+  add_executable(dirt2 src/main.cpp src/menu/dirt2_menu.cpp)
 endif ()
 
 rexglue_setup_target(dirt2)
+target_include_directories(dirt2 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(dirt2 PRIVATE dirt2_common)
 
 # Base de correspondances SDL (manettes PlayStation, Switch, génériques…), copiée à côté de l'exécutable.

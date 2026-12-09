@@ -1,7 +1,12 @@
 // dirt2 - ReXGlue Recompiled Project
 
+#include <memory>
+#include <string>
+
 #include <rex/app/title_app.h>
 #include <rex/settings_registry.h>
+
+#include "menu/dirt2_menu.h"
 
 #include "generated/default/dirt2_init.h"
 
@@ -17,8 +22,38 @@ class Dirt2App : public rex::app::TitleApp {
     // Sans relecture : lumières manquantes et eau multicolore. « fast » relit avec une image
     // de retard, sans attendre le GPU : testé à 30 fps stables sur RTX 3060.
     REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "gpu.xenos.readback_resolve", "fast"));
+
+    // Réglages du projet ([dirt2] dans dirt2.toml) : compteur d'images, langue.
+    REX_TRY_VOID(settings.Register(dirt2_settings_));
+    // La langue choisie devient la langue de la « console » (kernel.user_language), au niveau
+    // title : une valeur kernel.user_language écrite à la main dans dirt2.toml reste prioritaire.
+    // Le fichier n'est lu qu'après OnConfigure, d'où la surveillance du réglage.
+    auto apply_language = [&settings](const std::string& language) {
+      (void)settings.SetText(rex::SettingLayer::kTitle, "kernel.user_language",
+                             std::to_string(dirt2::LanguageToXLanguage(language)));
+    };
+    apply_language(dirt2_settings_.language.Get());
+    language_watch_ = dirt2_settings_.language.OnChange(apply_language);
     return rex::app::TitleApp::OnConfigure(settings);
   }
+
+  // Menu en surimpression : F10, ou Back + Start à la manette.
+  rex::Result<void> OnInit() override {
+    REX_TRY_VOID(rex::app::TitleApp::OnInit());
+    menu_ = std::make_unique<dirt2::MenuSystem>(GetUI(), GetInput(), rex::GetSettingsRegistry(),
+                                                dirt2_settings_, [this] { RequestRestart(); });
+    return menu_->Install();
+  }
+
+  void OnShutdown() override {
+    menu_.reset();
+    rex::app::TitleApp::OnShutdown();
+  }
+
+ private:
+  dirt2::Dirt2Settings dirt2_settings_;
+  rex::ScopeGuard language_watch_;
+  std::unique_ptr<dirt2::MenuSystem> menu_;
 };
 
 REX_TITLE_APP(Dirt2App)

@@ -12,6 +12,7 @@ de Xenia avec les shaders AMD FidelityFX :
 | `cas` | Contrast Adaptive Sharpening : netteté, agrandit jusqu'à 2x puis étirement bilinéaire. |
 | `fsr` | FidelityFX Super Resolution 1 : passes EASU de 2x chacune (4 max), puis netteté RCAS. |
 
+Ces réglages s'appliquent tout de suite, aussi depuis le menu (F10, voir `docs/menu.md`).
 Ces effets n'existent qu'avec le rendu **D3D12** (défaut sous Windows). En Vulkan
 le jeu repasse en bilinéaire et l'écrit dans le journal.
 
