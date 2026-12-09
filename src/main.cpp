@@ -27,14 +27,19 @@ class Dirt2App : public rex::app::TitleApp {
     // DLSS (gpu.d3d12.dlss = 'dlaa' pour l'activer) : branché juste après la composition finale
     // (pixel shader A8658349E7515F4A, avant le HUD), qui lit les vecteurs de mouvement de la
     // pré-passe au fetch 1 et sa profondeur au fetch 2. Vecteurs : R = vertical, G = horizontal,
-    // 0,5 = immobile, 1/255 = 40/255 pixel, actuel moins précédent (voir docs/upscaling.md).
+    // 128/255 = immobile (0,5 arrondi par la texture 8 bits), pas de 40/255 pixel, actuel moins
+    // précédent (voir docs/upscaling.md). Le jitter vertical est passé à DLSS dans l'autre sens
+    // (Y vers le haut côté GPU). Le masque d'ombre plein écran (pixel shader 18753C34E1722B93)
+    // lit la profondeur déjà décalée : il n'est pas décalé lui-même, sinon les ombres vibrent.
     // Ignorés sans le pilote D3D12 : (void) plutôt que REX_TRY_VOID.
     const std::pair<const char*, const char*> dlss_defaults[] = {
         {"gpu.d3d12.dlss_after_pixel_shader", "A8658349E7515F4A"},
         {"gpu.d3d12.dlss_motion_fetch", "1"},
         {"gpu.d3d12.dlss_depth_fetch", "2"},
         {"gpu.d3d12.dlss_motion_swap_xy", "true"},
-        {"gpu.d3d12.dlss_motion_bias", "0.5"},
+        {"gpu.d3d12.dlss_motion_bias", "0.50196"},
+        {"gpu.d3d12.dlss_jitter_scale_y", "-1"},
+        {"gpu.d3d12.temporal_jitter_exclude_shaders", "18753C34E1722B93"},
         {"gpu.d3d12.dlss_motion_scale_x", "-40"},
         {"gpu.d3d12.dlss_motion_scale_y", "-40"},
     };
