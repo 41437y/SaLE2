@@ -32,6 +32,20 @@ def resource_id_of(descriptor):
     return rd.ResourceId.Null()
 
 
+def bound_ids(items):
+    """ResourceIds d'une liste de cibles, quel que soit le type renvoyé par RenderDoc."""
+    out = []
+    for item in items or []:
+        rid = resource_id_of(item)
+        if rid == rd.ResourceId.Null():
+            inner = getattr(item, "descriptor", None)
+            if inner is not None:
+                rid = resource_id_of(inner)
+        if rid != rd.ResourceId.Null():
+            out.append(rid)
+    return tuple(out)
+
+
 def collect_actions(actions, out):
     for action in actions:
         out.append(action)
@@ -74,12 +88,27 @@ def run(controller):
         flags = action.flags
         if not (flags & (flags_draw | flags_dispatch | flags_copy | flags_clear | flags_present)):
             continue
-        controller.SetFrameEvent(action.eventId, False)
+        controller.SetFrameEvent(action.eventId, True)
+        pipe = controller.GetPipelineState()
         d3d12 = controller.GetD3D12PipelineState()
         om = d3d12.outputMerger
-        rts = tuple(resource_id_of(rt) for rt in om.renderTargets
-                    if resource_id_of(rt) != rd.ResourceId.Null())
-        depth = resource_id_of(om.depthTarget)
+        # Interface générique d'abord (stable entre versions), état D3D12 en secours.
+        rts = bound_ids(pipe.GetOutputTargets()) or bound_ids(om.renderTargets)
+        depth_list = bound_ids([pipe.GetDepthTarget()]) or bound_ids([om.depthTarget])
+        depth = depth_list[0] if depth_list else rd.ResourceId.Null()
+        viewport = "-"
+        try:
+            vp = pipe.GetViewport(0)
+            viewport = "%dx%d" % (int(vp.width), int(vp.height))
+        except Exception:
+            pass
+        uavs = ()
+        if flags & flags_dispatch:
+            try:
+                uavs = bound_ids([u.descriptor for u in
+                                  pipe.GetReadWriteResources(rd.ShaderStage.Compute)])
+            except Exception:
+                uavs = ()
         depth_test = bool(getattr(om.depthStencilState, "depthEnable", False))
         depth_write = bool(getattr(om.depthStencilState, "depthWrites", False))
         blend = any(bool(getattr(b, "enabled", False)) for b in getattr(om.blendState, "blends", []))
@@ -88,12 +117,13 @@ def run(controller):
                 "dispatch" if flags & flags_dispatch else
                 "copy" if flags & flags_copy else
                 "clear" if flags & flags_clear else "present")
-        key = (kind, rts, depth) if kind == "draw" else (kind, action.eventId)
+        key = (kind, rts, depth, viewport) if kind == "draw" else (kind, action.eventId)
         if current is None or current["key"] != key:
             current = {
                 "key": key, "kind": kind, "first": action.eventId, "last": action.eventId,
                 "count": 0, "rts": rts, "depth": depth, "depth_test": 0, "depth_write": 0,
-                "blend": 0, "label": name_of(action, sdfile),
+                "blend": 0, "label": name_of(action, sdfile), "viewport": viewport,
+                "uavs": uavs,
             }
             passes.append(current)
         current["last"] = action.eventId
@@ -106,14 +136,16 @@ def run(controller):
     lines.append("")
     for index, p in enumerate(passes[:MAX_PASSES]):
         if p["kind"] == "draw":
-            lines.append("#%03d EID %d-%d  %d dessin(s)  test prof. %d  écriture prof. %d  blend %d" % (
-                index, p["first"], p["last"], p["count"], p["depth_test"], p["depth_write"],
-                p["blend"]))
+            lines.append("#%03d EID %d-%d  %d dessin(s)  viewport %s  test prof. %d  écriture prof. %d  "
+                         "blend %d" % (index, p["first"], p["last"], p["count"], p["viewport"],
+                                       p["depth_test"], p["depth_write"], p["blend"]))
             for rt in p["rts"]:
                 lines.append("       couleur : %s" % describe(rt))
             lines.append("       profondeur : %s" % describe(p["depth"]))
         else:
             lines.append("#%03d EID %d  %s  %s" % (index, p["first"], p["kind"], p["label"]))
+            for uav in p["uavs"]:
+                lines.append("       écrit : %s" % describe(uav))
     if len(passes) > MAX_PASSES:
         lines.append("... %d passes de plus" % (len(passes) - MAX_PASSES))
 
@@ -125,7 +157,7 @@ def run(controller):
             lines.append("  %s" % describe(tex.resourceId))
 
     capture = pyrenderdoc.GetCaptureFilename()
-    report = os.path.splitext(capture)[0] + "_rapport.txt"
+    report = os.path.splitext(capture)[0] + "_rapport2.txt"
     with open(report, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     print("Rapport écrit : " + report)
