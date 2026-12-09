@@ -97,7 +97,7 @@ résolution de rendu du SDK (1 en 1x). Une petite passe de conversion vers R16G1
 traîne en mouvement rapide, calculer le mouvement de caméra en flottant à partir de la profondeur
 et des deux matrices, et ne garder les vecteurs du jeu que pour les objets mobiles.
 
-### Activer DLSS (DLAA, cartes NVIDIA RTX)
+### Activer DLSS (DLAA, cartes NVIDIA RTX) — fonctionne (2026-12-09)
 
 1. Une fois : `powershell -ExecutionPolicy Bypass -File tools\dlss\get-dlss.ps1`. Le script
    affiche la licence de NVIDIA, demande ton accord, puis télécharge le SDK dans
@@ -106,14 +106,27 @@ et des deux matrices, et ne garder les vecteurs du jeu que pour les objets mobil
    « ReXGlue: NVIDIA DLSS support », et `nvngx_dlss.dll` est copiée à côté de `dirt2.exe`.
 3. Dans `dirt2.toml`, section `[gpu.d3d12]` : `dlss = 'dlaa'`. Le jitter s'active tout seul.
 
-Le journal dit `DLSS: available` puis `DLSS: DLAA at 1280x720` en course. Réglages de mise au
-point, dans `[gpu.d3d12]` :
+Le journal dit `DLSS: available`, `DLSS: DLAA at 1280x720`, puis toutes les 300 images
+`DLSS: 300 evaluations over 300 guest swaps, 0 with the history reset`.
 
-| Réglage | Effet |
-| --- | --- |
-| `dlss_jitter_negate = true` | Passe le jitter dans l'autre sens : à essayer si l'image tremble ou floute à l'arrêt |
-| `dlss_depth_inverted = true` | Profondeur inversée (1 près, 0 loin) : à essayer si les voitures laissent des traînées |
-| `dlss_motion_scale_x` / `_y` | Échelle et sens des vecteurs (−40 par défaut, voir plus haut) |
+#### Réglages propres à DiRT 2 (posés par `src/main.cpp`) et pourquoi
 
-Les valeurs propres à DiRT 2 (shader de la composition, fetchs, codage des vecteurs) sont posées
-par `src/main.cpp`.
+| Réglage | Valeur | Raison |
+| --- | --- | --- |
+| `dlss_after_pixel_shader` | `A8658349E7515F4A` | composition finale, avant le HUD |
+| `dlss_motion_fetch`, `dlss_depth_fetch` | 1, 2 | textures de la pré-passe lues par la composition |
+| `dlss_motion_swap_xy`, `dlss_motion_scale_x/y` | vrai, −40 | R = vertical, 1/255 = 40/255 pixel, actuel moins précédent |
+| `dlss_motion_bias` | 0,50196 | « immobile » est 0,5, stocké 128/255 par la texture 8 bits ; avec 0,5 tout l'écran glissait de 0,08 pixel par image (flou) |
+| `dlss_jitter_scale_x/y` | −1 | mesuré sur captures avec `temporal_jitter_fixed_x/y` : le SDK décale l'image de +x à droite et +y vers le bas, DLSS attend l'opposé |
+| `temporal_jitter_msaa_only` | vrai | la pré-passe (1x) reste en place : les ombres, calculées depuis sa profondeur, clignotaient |
+| `temporal_jitter_exclude_shaders` | `18753C34E1722B93` | masque d'ombre plein écran (redondant avec la ligne précédente, gardé par sécurité) |
+
+Le SDK ne décale jamais les dessins en coordonnées écran (`clip_disable`) : les points des tests
+d'occultation des lueurs et reflets de lumière, qui clignotaient sinon.
+
+#### Outils de mise au point
+
+- `gpu.d3d12.temporal_jitter_fixed_x` / `_y` (pixels, non enregistrés) : décalage fixe, pour
+  mesurer sur deux captures d'écran où l'image bouge vraiment.
+- `gpu.d3d12.trace_memory_in_frames` : la trace journalise aussi le jitter de chaque dessin.
+- Vidéo image par image : `frame_limit = 60.0` et OBS à 60 images par seconde (NVENC, CQP 16).
