@@ -30,9 +30,19 @@ git clone --recursive https://github.com/41437y/dirt2recomp
 
 ## État
 
-Phase 1 terminée : le jeu démarre, une course complète tourne à 30 fps stables (RTX 3060, D3D12), manette Xbox reconnue, sauvegardes fonctionnelles.
+Phases 0 à 2 terminées : le jeu démarre, une course complète tourne à 30 fps stables, rendu correct,
+son, manettes et sauvegardes fonctionnels.
 
-Phase 2 en cours. Problèmes connus : ralentis de fin de course (`replay.pbf`) non écrits.
+Configurations testées :
+
+| Carte graphique | Manette | Résultat |
+|---|---|---|
+| NVIDIA RTX 3060 | Xbox 360 (XInput) | OK |
+| AMD Radeon RX 7800 XT | PS4 (SDL) | OK, via le paquet prêt à jouer |
+
+Problème connu : ralentis de fin de course (`replay.pbf`) non écrits.
+
+En cours : builder (compilation chez le joueur, sans Visual Studio), voir [docs/builder.md](docs/builder.md).
 
 ## Compiler (Windows)
 
