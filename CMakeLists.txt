@@ -35,3 +35,9 @@ endif ()
 
 rexglue_setup_target(dirt2)
 target_link_libraries(dirt2 PRIVATE dirt2_common)
+
+# Base de correspondances SDL (manettes PlayStation, Switch, génériques…), copiée à côté de l'exécutable.
+add_custom_command(TARGET dirt2 POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${CMAKE_CURRENT_SOURCE_DIR}/resources/gamecontrollerdb.txt"
+          "$<TARGET_FILE_DIR:dirt2>/gamecontrollerdb.txt")
