@@ -44,4 +44,13 @@ Envoie le dernier fichier du dossier « logs » (à côté de dirt2.exe), avec u
 description de ce que tu as vu.
 
 
-Licences des composants : dossier « licences ».
+LICENCES ET AVERTISSEMENT
+-------------------------
+Projet de fans non officiel, ni affilié ni approuvé par Codemasters ou Electronic Arts.
+DiRT 2 et Colin McRae: DiRT 2 appartiennent à leurs détenteurs respectifs.
+
+Le code du projet est sous licence GPLv3 avec une permission supplémentaire pour le code
+recompilé du jeu (voir licences\dirt2recomp-COPYING.md). Les composants tiers gardent leur
+licence (dossier « licences », résumé dans licences\dirt2recomp-THIRD_PARTY.md).
+Ce paquet contient le code du jeu recompilé : ne le partage qu'avec des personnes qui
+possèdent DiRT 2 sur Xbox 360.

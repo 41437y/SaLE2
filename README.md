@@ -3,6 +3,8 @@
 Recompilation statique de **Colin McRae: DiRT 2** (Xbox 360) pour PC, basée sur le [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) et inspirée de la recomp Daytona USA (XBLA).
 
 > **Aucun fichier du jeu n'est fourni ni versionné ici.** Chaque joueur doit utiliser son propre exemplaire Xbox 360 du jeu.
+>
+> Projet de fans non officiel, ni affilié ni approuvé par Codemasters ou Electronic Arts.
 
 ## Objectif
 
@@ -55,3 +57,14 @@ un lanceur et une notice (`LISEZMOI.txt`). Ton ami décompresse, lance « Lancer
 
 Le paquet ne contient aucun fichier du jeu, ni sauvegarde, ni journal. Il contient en revanche le code
 du jeu recompilé : ne le partage qu'avec des personnes qui possèdent DiRT 2.
+
+## Testeurs
+
+Guide d'installation et de test : [docs/testeurs.md](docs/testeurs.md).
+Signaler un problème : onglet **Issues** → **New issue**.
+
+## Licence
+
+Code du projet : **GPLv3**, avec une permission supplémentaire pour la combinaison avec le code
+recompilé du jeu — voir [COPYING.md](COPYING.md) et [LICENSE](LICENSE).
+Composants tiers : [THIRD_PARTY.md](THIRD_PARTY.md).

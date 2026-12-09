@@ -1,0 +1,37 @@
+name: Retour de test
+description: Compte rendu général d'une session de test (y compris quand tout marche)
+title: "[Retour] "
+labels: ["retour de test"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: DiRT2Recomp-20261209-e013c06
+    validations:
+      required: true
+  - type: input
+    id: config
+    attributes:
+      label: Configuration
+      placeholder: RTX 3060 / Ryzen 5 5600 / 16 Go / Windows 11 / manette Xbox
+    validations:
+      required: true
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Ce qui fonctionne
+      options:
+        - label: Démarrage jusqu'au menu
+        - label: Course complète
+        - label: 30 fps stables
+        - label: Graphismes corrects
+        - label: Son correct
+        - label: Manette entièrement fonctionnelle
+        - label: Sauvegardes conservées
+        - label: Ralenti de fin de course
+  - type: textarea
+    id: notes
+    attributes:
+      label: Remarques
+      description: Ce que tu as remarqué, même de petits détails. Ouvre un rapport de bug séparé pour chaque vrai problème.

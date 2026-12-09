@@ -44,9 +44,10 @@ Copy-Item -LiteralPath (Join-Path $bin 'gamecontrollerdb.txt') -Destination $sta
 
 # 2. Runtime Visual C++ à côté de l'exe (déploiement local autorisé par Microsoft),
 #    pour que le jeu démarre même sans le « Redistribuable Visual C++ » installé.
-$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $crt = $null
-if (Test-Path -LiteralPath $vswhere) {
+$pf86 = ${env:ProgramFiles(x86)}
+$vswhere = if ($pf86) { Join-Path $pf86 'Microsoft Visual Studio\Installer\vswhere.exe' } else { $null }
+if ($vswhere -and (Test-Path -LiteralPath $vswhere)) {
   $vs = & $vswhere -latest -prerelease -products * -property installationPath
   if ($vs) {
     $crt = Get-ChildItem -Path (Join-Path $vs 'VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT') -Directory -ErrorAction SilentlyContinue |
@@ -68,9 +69,18 @@ $lic = Join-Path $stage 'licences'
 New-Item -ItemType Directory -Path $lic | Out-Null
 Copy-Item -LiteralPath (Join-Path $sdk 'LICENSE') -Destination (Join-Path $lic 'rexglue-sdk.txt')
 Copy-Item -LiteralPath (Join-Path $root 'resources\gamecontrollerdb.LICENSE.txt') -Destination (Join-Path $lic 'SDL_GameControllerDB.txt')
-Get-ChildItem -Path (Join-Path $sdk 'thirdparty') -Directory | ForEach-Object {
-  $file = Get-ChildItem -LiteralPath $_.FullName -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING)' } | Select-Object -First 1
+foreach ($f in 'LICENSE', 'COPYING.md', 'THIRD_PARTY.md') {
+  Copy-Item -LiteralPath (Join-Path $root $f) -Destination (Join-Path $lic ("dirt2recomp-" + $f + $(if ($f -eq 'LICENSE') { '.txt' } else { '' })))
+}
+# Bibliothèques LGPL liées statiquement : texte LGPL exact (et non le GPL qui est aussi présent).
+$tp = Join-Path $sdk 'thirdparty'
+Copy-Item -LiteralPath (Join-Path $tp 'FFmpeg\COPYING.LGPLv2.1') -Destination (Join-Path $lic 'FFmpeg-LGPLv2.1.txt')
+Copy-Item -LiteralPath (Join-Path $tp 'FFmpeg\LICENSE.md') -Destination (Join-Path $lic 'FFmpeg-LICENSE.md')
+Copy-Item -LiteralPath (Join-Path $tp 'libmspack\libmspack\COPYING.LIB') -Destination (Join-Path $lic 'libmspack-LGPLv2.1.txt')
+Get-ChildItem -LiteralPath $tp -Directory | Where-Object { $_.Name -notin 'FFmpeg', 'libmspack' } | ForEach-Object {
+  $files = Get-ChildItem -LiteralPath $_.FullName -File -ErrorAction SilentlyContinue
+  $file = $files | Where-Object { $_.Name -match '^LICEN[CS]E' } | Select-Object -First 1
+  if (-not $file) { $file = $files | Where-Object { $_.Name -match '^COPYING' } | Select-Object -First 1 }
   if ($file) { Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $lic ($_.Name + '.txt')) }
 }
 $sdkLicenses = Join-Path $sdk 'docs\licenses'

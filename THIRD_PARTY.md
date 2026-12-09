@@ -1,0 +1,32 @@
+# Composants tiers
+
+Le paquet de dirt2recomp contient ou intègre les composants suivants. Le texte de chaque licence
+est fourni dans le dossier `licences` du paquet.
+
+| Composant | Rôle | Licence | Source |
+|---|---|---|---|
+| ReXGlue SDK 0.13.1 | Recompilation et runtime Xbox 360 | BSD 3 clauses (inclut du code de Xenia, BSD) | https://github.com/rexglue/rexglue-sdk (commit `0834472`) |
+| FFmpeg (libavcodec, libavutil) | Décodage audio XMA / WMA Pro | **LGPL 2.1 ou ultérieure** — liée statiquement dans `rexkernel.dll` | sous-module `thirdparty/FFmpeg` du SDK (commit `0604b46`) |
+| libmspack (lzxd) | Décompression LZX | **LGPL 2.1** — liée statiquement | sous-module `thirdparty/libmspack` du SDK (commit `3059077`) |
+| SDL3 | Fenêtre, audio, manettes | zlib | sous-module `thirdparty/sdl3` du SDK |
+| SDL_GameControllerDB | Correspondances de manettes | zlib | https://github.com/mdqinc/SDL_GameControllerDB |
+| Dear ImGui | Menus en surimpression | MIT | sous-module `thirdparty/imgui` du SDK |
+| spdlog (avec fmt), toml++, inja | Journaux, texte, configuration | MIT | sous-modules du SDK |
+| CLI11, excrypt | Ligne de commande, cryptographie XEX | BSD 3 clauses | sous-modules du SDK |
+| Tracy | Profilage | BSD 3 clauses | sous-module `thirdparty/tracy` du SDK |
+| xxHash | Hachage | BSD 2 clauses | sous-module `thirdparty/xxHash` du SDK |
+| glslang, Vulkan-Headers, VulkanMemoryAllocator, DXC, dxbc, SIMDe, stb, TLSF | Shaders, rendu, utilitaires | Licences permissives (Apache 2.0, MIT, BSD, domaine public) | sous-modules du SDK |
+| Runtime Visual C++ | Bibliothèque C++ de Windows | Licence redistribuable Microsoft | Visual Studio 2026 |
+
+## Outils non distribués
+
+Le désassembleur PowerPC `disasm` (issu de binutils, **GPL 2**) n'est utilisé que par l'outil de
+recompilation `rexglue`, qui sert à la compilation. Il n'est ni lié aux DLL du jeu ni inclus dans le paquet.
+
+## Bibliothèques LGPL (FFmpeg, libmspack)
+
+Ces bibliothèques sont liées statiquement. Conformément à la LGPL, le code source complet nécessaire
+pour reconstruire les DLL concernées avec une version modifiée de ces bibliothèques est disponible :
+le dépôt dirt2recomp (avec ses sous-modules) et le SDK ReXGlue, aux commits indiqués ci-dessus, ainsi
+que les instructions de compilation du [README](README.md). Les DLL du SDK (`rex*.dll`) peuvent être
+reconstruites et remplacées indépendamment du code recompilé du jeu.

@@ -1,0 +1,84 @@
+name: Rapport de bug
+description: Signaler un problème (plantage, graphismes, son, manette, sauvegardes…)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci ! Un seul problème par ticket. **N'envoie jamais de fichier du jeu** (ISO, XEX…).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Contenu de VERSION.txt (ligne « Commit »), ou nom du .zip.
+      placeholder: DiRT2Recomp-20261209-e013c06
+    validations:
+      required: true
+  - type: dropdown
+    id: categorie
+    attributes:
+      label: Catégorie
+      options:
+        - Plantage / ne démarre pas
+        - Graphismes
+        - Performances / framerate
+        - Son
+        - Manette / commandes
+        - Sauvegardes
+        - Réseau / jeu à deux
+        - Lanceur / installation
+        - Autre
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Ce qui se passe
+      description: Ce que tu faisais (mode, circuit, voiture) et ce que tu as vu. Ajoute des captures si possible.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Ce qui devrait se passer
+  - type: dropdown
+    id: frequence
+    attributes:
+      label: Fréquence
+      options:
+        - À chaque fois
+        - Souvent
+        - Rarement
+        - Une seule fois
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Carte graphique et version du pilote
+      placeholder: NVIDIA RTX 3060, pilote 591.44
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: Processeur et mémoire
+      placeholder: Ryzen 5 5600, 16 Go
+  - type: input
+    id: os
+    attributes:
+      label: Windows
+      placeholder: Windows 11 24H2
+  - type: input
+    id: manette
+    attributes:
+      label: Manette ou volant utilisé
+      placeholder: Manette PS5 DualSense en USB
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal
+      description: Glisse ici le dernier fichier du dossier « logs » (à côté de dirt2.exe).
+    validations:
+      required: true

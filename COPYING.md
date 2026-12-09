@@ -1,0 +1,39 @@
+# Licence de dirt2recomp
+
+Copyright (C) 2026 les contributeurs de dirt2recomp.
+
+Le code de ce dépôt est distribué sous **GNU General Public License version 3** (texte complet : [LICENSE](LICENSE)).
+
+Ce programme est distribué dans l'espoir qu'il sera utile, mais SANS AUCUNE GARANTIE.
+
+## Permission supplémentaire (article 7 de la GPLv3)
+
+Le programme est conçu pour être combiné avec du code produit par la recompilation statique
+de l'exécutable Xbox 360 de *Colin McRae: DiRT 2* (le « code recompilé »), qui n'appartient pas
+aux contributeurs de ce projet et ne peut pas être placé sous GPL.
+
+En tant que titulaires des droits sur ce programme, nous accordons la permission supplémentaire
+suivante : vous pouvez combiner ce programme, ou un travail fondé sur lui, avec le code recompilé
+et distribuer la combinaison obtenue, sans que les termes de la GPL s'appliquent au code recompilé
+et sans devoir en fournir le code source. Les termes de la GPL continuent de s'appliquer à toutes
+les autres parties de la combinaison.
+
+Si vous modifiez ce programme, vous pouvez étendre cette permission à votre version, sans y être
+obligé ; pour ne pas le faire, supprimez cette mention de votre version.
+
+### Additional permission (GPLv3 section 7) — English
+
+As copyright holders of this program, we give you permission to combine this program, or any work
+based on it, with code produced by statically recompiling the Xbox 360 executable of *Colin McRae:
+DiRT 2* ("recompiled code"), and to convey the resulting combination, without the terms of the GPL
+applying to the recompiled code and without providing its source. The terms of the GPL continue to
+apply to all other parts of the combination. If you modify this program, you may extend this
+exception to your version, but you are not obliged to do so; if you do not wish to, delete this
+exception statement from your version.
+
+## Ce que la licence ne couvre pas
+
+- **Le jeu** : DiRT 2 et Colin McRae: DiRT 2 sont des marques et des œuvres de leurs détenteurs
+  (Codemasters / Electronic Arts). Ce projet n'est ni affilié ni approuvé par eux. Aucun fichier
+  du jeu n'est fourni : chaque joueur utilise son propre exemplaire Xbox 360.
+- **Les composants tiers** : chacun garde sa licence, voir [THIRD_PARTY.md](THIRD_PARTY.md).
