@@ -5,7 +5,7 @@ est fourni dans le dossier `licences` du paquet.
 
 | Composant | Rôle | Licence | Source |
 |---|---|---|---|
-| ReXGlue SDK 0.13.1 (fork) | Recompilation et runtime Xbox 360 | BSD 3 clauses (inclut du code de Xenia, BSD) | https://github.com/41437y/rexglue-sdk, branche `upscaling-spatial` (commit `f695d1f`, basé sur `0834472` de https://github.com/rexglue/rexglue-sdk) |
+| ReXGlue SDK 0.13.1 (fork) | Recompilation et runtime Xbox 360 | BSD 3 clauses (inclut du code de Xenia, BSD) | https://github.com/41437y/rexglue-sdk, branche `upscaling-spatial` (commit `981d255`, basé sur `0834472` de https://github.com/rexglue/rexglue-sdk) |
 | AMD FidelityFX FSR 1 et CAS | Upscaling et netteté à l'affichage (shaders précompilés repris de Xenia) | MIT | https://github.com/GPUOpen-Effects/FidelityFX-FSR, https://github.com/GPUOpen-Effects/FidelityFX-CAS — textes dans `thirdparty/rexglue-sdk/docs/licenses/` |
 | FFmpeg (libavcodec, libavutil) | Décodage audio XMA / WMA Pro | **LGPL 2.1 ou ultérieure** — liée statiquement dans `rexkernel.dll` | sous-module `thirdparty/FFmpeg` du SDK (commit `0604b46`) |
 | libmspack (lzxd) | Décompression LZX | **LGPL 2.1** — liée statiquement | sous-module `thirdparty/libmspack` du SDK (commit `3059077`) |
