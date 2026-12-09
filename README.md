@@ -54,7 +54,7 @@ Signaler un problème : onglet **Issues** → **New issue** (formulaire en fran�
 ## Développement
 
 ```
-git clone --recursive https://github.com/41437y/dirt2recomp
+git clone --recursive https://github.com/41437y/SaLE2
 ```
 
 ```
