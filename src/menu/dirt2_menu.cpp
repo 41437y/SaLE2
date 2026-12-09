@@ -568,6 +568,9 @@ class MenuDialog final : public rex::ui::DialogBase {
     } else if (status == "needs_driver") {
       Note("DLSS : votre carte NVIDIA le permet, mais son pilote est trop ancien. Mettez à jour le "
            "pilote NVIDIA pour l'activer.");
+    } else if (status == "not_installed") {
+      Note("DLSS n'est pas installé. Relancez DiRT2Recomp.exe, puis « NVIDIA DLSS… » sur l'écran "
+           "d'accueil (licence de NVIDIA à accepter, environ 60 Mo).");
     } else if (status == "not_built") {
       Note("DLSS : cette version a été compilée sans le SDK NVIDIA DLSS "
            "(tools\\dlss\\get-dlss.ps1, puis recompiler).");

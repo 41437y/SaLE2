@@ -7,6 +7,7 @@
 #include <regex>
 #include <sstream>
 
+#include "core/dlss.h"
 #include "core/sha1.h"
 #include "win/process.h"
 
@@ -104,6 +105,7 @@ const char* StepTitle(StepId id) {
   switch (id) {
     case StepId::kExtract: return "Lecture du jeu dans ton ISO";
     case StepId::kMsvc: return "Bibliothèques Microsoft (téléchargement)";
+    case StepId::kDlss: return "NVIDIA DLSS (téléchargement)";
     case StepId::kConfigure: return "Préparation de la compilation";
     case StepId::kCompile: return "Recompilation et compilation du jeu";
     case StepId::kInstall: return "Installation";
@@ -137,6 +139,7 @@ Layout Layout::From(const fs::path& root, const Settings& settings) {
   l.msvc = l.work / "msvc";
   l.project = l.work / "project";
   l.build = l.work / "objets";
+  l.dlss = l.work / "dlss";
   l.cache = settings.cache_dir.empty() ? DefaultCacheDir(root) : settings.cache_dir;
   l.config_file = root / "DiRT2Recomp.cfg";
   l.log_file = l.work / "builder.log";
@@ -166,6 +169,16 @@ bool Layout::GamePresent() const {
   return fs::exists(game / "dirt2.exe");
 }
 
+bool Layout::KitHasDlss() const {
+  std::error_code ec;
+  return fs::exists(sdk / "DLSS.txt", ec);
+}
+
+bool Layout::DlssInstalled() const {
+  std::error_code ec;
+  return fs::exists(game / dlss::kFiles[0].name, ec);
+}
+
 Settings Settings::Load(const fs::path& file) {
   Settings s;
   std::ifstream in(file, std::ios::binary);
@@ -181,6 +194,7 @@ Settings Settings::Load(const fs::path& file) {
     if (k == "clean_after") s.clean_after = (v == "1");
     if (k == "sha1") s.sha1 = v;
     if (k == "kit_built") s.kit_built = v;
+    if (k == "dlss") s.dlss = v;
   }
   return s;
 }
@@ -193,6 +207,7 @@ void Settings::Save(const fs::path& file) const {
   out << "clean_after=" << (clean_after ? "1" : "0") << "\n";
   out << "sha1=" << sha1 << "\n";
   out << "kit_built=" << kit_built << "\n";
+  out << "dlss=" << dlss << "\n";
 }
 
 namespace {
@@ -306,7 +321,79 @@ void Builder::Start(const IsoCheck& iso_check, const Settings& settings) {
   }
   cancel_ = false;
   running_ = true;
-  worker_ = std::thread(&Builder::Run, this, iso_check.xex, settings);
+  worker_ = std::thread(&Builder::Run, this, iso_check.xex, settings, false);
+}
+
+void Builder::StartDlssOnly(const Settings& settings) {
+  if (running_) return;
+  if (worker_.joinable()) worker_.join();
+  layout_ = Layout::From(layout_.root, settings);
+  {
+    std::lock_guard lock(mutex_);
+    snap_ = Snapshot{};
+    log_.clear();
+    started_at_ = Now();
+  }
+  cancel_ = false;
+  running_ = true;
+  worker_ = std::thread(&Builder::Run, this, std::vector<std::uint8_t>{}, settings, true);
+}
+
+bool Builder::DownloadDlss() {
+  const Layout& l = layout_;
+  std::error_code ec;
+  fs::create_directories(l.dlss, ec);
+  for (const dlss::File& file : dlss::kFiles) {
+    const fs::path dest = l.dlss / file.name;
+    std::string error;
+    if (dlss::Verify(dest, file, error)) {
+      Log(std::string(file.name) + " déjà téléchargé et vérifié.");
+      continue;
+    }
+    SetStatus(std::string("Téléchargement de ") + file.name + " depuis le dépôt de NVIDIA…", -1.0f);
+    const fs::path part = l.dlss / (std::string(file.name) + ".part");
+    fs::remove(part, ec);
+    // curl.exe est fourni avec Windows 10 et 11.
+    if (!RunTool({L"curl.exe", L"-L", L"--fail", L"--retry", L"3", L"--silent", L"--show-error", L"-o",
+                  part.wstring(), Widen(dlss::RawUrl(file))},
+                 l.work, false)) {
+      return false;
+    }
+    if (!dlss::Verify(part, file, error)) {
+      Log("ERREUR : " + error);
+      fs::remove(part, ec);
+      return false;
+    }
+    fs::rename(part, dest, ec);
+    if (ec) {
+      Log("ERREUR : impossible de renommer " + Slashes(part) + " : " + ec.message());
+      return false;
+    }
+    Log(std::string(file.name) + " téléchargé et vérifié (fichier officiel de NVIDIA).");
+  }
+  return true;
+}
+
+int Builder::InstallDlss(const Settings& settings) {
+  const Layout& l = layout_;
+  std::error_code ec;
+  int copied = 0;
+  for (const dlss::File& file : dlss::kFiles) {
+    const fs::path installed = l.game / file.name;
+    if (settings.dlss != "yes") {
+      if (fs::remove(installed, ec)) Log(std::string(file.name) + " retiré du dossier du jeu.");
+      continue;
+    }
+    std::string error;
+    if (!dlss::Verify(l.dlss / file.name, file, error)) continue;
+    fs::copy_file(l.dlss / file.name, installed, fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+      Log("ERREUR : copie impossible de " + std::string(file.name) + " : " + ec.message());
+      continue;
+    }
+    ++copied;
+  }
+  return copied;
 }
 
 Builder::Snapshot Builder::GetSnapshot() const {
@@ -375,9 +462,9 @@ bool Builder::RunTool(const std::vector<std::wstring>& args, const fs::path& cwd
   return true;
 }
 
-void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
+void Builder::Run(std::vector<std::uint8_t> xex, Settings settings, bool dlss_only) {
   const Layout& l = layout_;
-  const std::string sha1 = Sha1::HexOf(xex);
+  const std::string sha1 = dlss_only ? settings.sha1 : Sha1::HexOf(xex);
   std::error_code ec;
   fs::create_directories(l.work, ec);
   Log("=== DiRT 2 Recomp — construction (kit " + KitVersion() + ") ===");
@@ -397,6 +484,27 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
     finish(false);
     return true;
   };
+
+  // NVIDIA DLSS seul, depuis l'accueil : rien n'est recompilé.
+  if (dlss_only) {
+    for (StepId id : {StepId::kExtract, StepId::kMsvc, StepId::kConfigure, StepId::kCompile}) {
+      SetStep(id, StepState::kSkipped);
+    }
+    SetStep(StepId::kDlss, StepState::kRunning);
+    if (settings.dlss == "yes" && !DownloadDlss()) {
+      if (cancelled()) return;
+      Fail("Le téléchargement de NVIDIA DLSS a échoué. Le journal complet est dans " +
+           Slashes(l.log_file) + ".");
+      return finish(false);
+    }
+    SetStep(StepId::kDlss, settings.dlss == "yes" ? StepState::kDone : StepState::kSkipped);
+    SetStep(StepId::kInstall, StepState::kRunning);
+    Log("NVIDIA DLSS : " + std::to_string(InstallDlss(settings)) + " fichier(s) installé(s).");
+    SetStep(StepId::kInstall, StepState::kDone);
+    settings.Save(l.config_file);
+    Log("Terminé.");
+    return finish(true);
+  }
 
   std::string missing;
   if (!l.KitPresent(missing)) {
@@ -474,6 +582,26 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
     }
     SetStep(StepId::kMsvc, StepState::kDone);
   }
+
+  // 2 bis. NVIDIA DLSS, si le kit le gère et que le joueur a accepté la licence de NVIDIA.
+  // Facultatif : un échec est signalé mais n'arrête pas la construction.
+  if (settings.dlss == "yes" && l.KitHasDlss()) {
+    SetStep(StepId::kDlss, StepState::kRunning);
+    if (DownloadDlss()) {
+      SetStep(StepId::kDlss, StepState::kDone);
+    } else {
+      if (cancelled()) return;
+      {
+        std::lock_guard lock(mutex_);
+        snap_.error.clear();
+      }
+      Log("NVIDIA DLSS ne sera pas installé ; le jeu fonctionne sans.");
+      SetStep(StepId::kDlss, StepState::kFailed);
+    }
+  } else {
+    SetStep(StepId::kDlss, StepState::kSkipped);
+  }
+  if (cancelled()) return;
 
   // 3. Configuration CMake avec la chaîne fournie.
   SetStep(StepId::kConfigure, StepState::kRunning);
@@ -575,6 +703,7 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
         if (!ec) ++copied;
       }
     }
+    copied += InstallDlss(settings);
     Log("Installé : " + std::to_string(copied) + " fichiers dans " + Slashes(l.game));
   }
   SetStep(StepId::kInstall, StepState::kDone);

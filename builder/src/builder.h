@@ -21,6 +21,7 @@ struct Settings {
   bool clean_after = false;         // effacer les fichiers de compilation après une construction réussie
   std::string sha1;                 // empreinte du default.xex construit
   std::string kit_built;            // version du kit qui a construit le jeu
+  std::string dlss;                 // NVIDIA DLSS : "yes" (licence acceptée), "no", vide si pas encore choisi
 
   static Settings Load(const std::filesystem::path& file);
   void Save(const std::filesystem::path& file) const;
@@ -31,11 +32,12 @@ struct Settings {
 //   <jeu>\\construction\\msvc                     CRT + SDK Windows (xwin)
 //   <jeu>\\construction\\project                  projet, default.xex extrait, code recompilé
 //   <jeu>\\construction\\objets                   objets de compilation
+//   <jeu>\\construction\\dlss                     fichiers NVIDIA DLSS téléchargés (si acceptés)
 //   <cache>                                     fichiers temporaires du jeu en marche
 struct Layout {
   std::filesystem::path root;
   std::filesystem::path kit, kit_project, sdk, llvm, cmake, ninja, xwin, redist;
-  std::filesystem::path game, work, msvc, project, build;
+  std::filesystem::path game, work, msvc, project, build, dlss;
   std::filesystem::path cache;
   std::filesystem::path config_file, log_file;
 
@@ -45,13 +47,17 @@ struct Layout {
   bool KitPresent(std::string& missing) const;
   bool MsvcPresent() const;
   bool GamePresent() const;
+  // Le SDK du kit a été compilé avec NVIDIA DLSS (kit\\sdk\\DLSS.txt).
+  bool KitHasDlss() const;
+  // nvngx_dlss.dll est installée à côté du jeu.
+  bool DlssInstalled() const;
 };
 
 // Écrit l'ISO et le cache dans <jeu>\\dirt2.toml (fichier de configuration du jeu), pour que
 // dirt2.exe fonctionne aussi lancé directement. Les autres réglages du fichier sont conservés.
 bool WriteGameConfig(const Layout& layout, const std::filesystem::path& iso, std::string& error);
 
-enum class StepId { kExtract, kMsvc, kConfigure, kCompile, kInstall, kCount };
+enum class StepId { kExtract, kMsvc, kDlss, kConfigure, kCompile, kInstall, kCount };
 
 const char* StepTitle(StepId id);
 
@@ -67,6 +73,8 @@ class Builder {
 
   // Démarre la construction. L'interface ne l'appelle qu'après acceptation de la licence Microsoft.
   void Start(const IsoCheck& iso_check, const Settings& settings);
+  // Installe ou retire seulement NVIDIA DLSS, selon settings.dlss, sans reconstruire le jeu.
+  void StartDlssOnly(const Settings& settings);
   void Cancel() { cancel_ = true; }
   bool Running() const { return running_; }
 
@@ -85,7 +93,11 @@ class Builder {
   Snapshot GetSnapshot() const;
 
  private:
-  void Run(std::vector<std::uint8_t> xex, Settings settings);
+  void Run(std::vector<std::uint8_t> xex, Settings settings, bool dlss_only);
+  // Télécharge et vérifie les fichiers DLSS dans layout_.dlss. Faux en cas d'échec (journalisé).
+  bool DownloadDlss();
+  // Copie les fichiers DLSS dans le jeu si settings.dlss vaut "yes", les retire sinon.
+  int InstallDlss(const Settings& settings);
   bool RunTool(const std::vector<std::wstring>& args, const std::filesystem::path& cwd, bool parse_ninja);
   void SetStep(StepId id, StepState state);
   void SetStatus(const std::string& text, float progress);

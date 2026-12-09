@@ -17,6 +17,7 @@ add_executable(dirt2_builder WIN32
   src/core/gdfx.cpp
   src/core/game_check.cpp
   src/core/sha1.cpp
+  src/core/dlss.cpp
   src/win/process.cpp
   src/resources.rc
   ${IMGUI_DIR}/imgui.cpp

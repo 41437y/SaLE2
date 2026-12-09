@@ -58,9 +58,21 @@ function Invoke-CMake([string[]]$arguments, [string]$what) {
 $sw = [Diagnostics.Stopwatch]::StartNew()
 
 # 1. SDK ReXGlue, compilé et installé comme paquet CMake (bibliothèques, rexglue.exe, en-têtes).
+#    Avec NVIDIA DLSS si tools\dlss\get-dlss.ps1 a été lancé (licence acceptée) : la bibliothèque
+#    statique de NVIDIA est alors liée dans rexgpu-xenos-d3d12.dll. nvngx_dlss.dll n'est PAS mise
+#    dans le kit : le builder la télécharge chez le joueur, après acceptation de la licence.
 $sdkSrc = Join-Path $repo 'thirdparty\rexglue-sdk'
-Invoke-CMake (@('-S', $sdkSrc, '-B', $sdkBuild) + $toolchain + @(
-    '-DREXGLUE_BUILD_TESTS=OFF', "-DCMAKE_INSTALL_PREFIX=$(To-Slash $sdkInstall)")) 'Configuration du SDK'
+$dlssSdk = Join-Path $repo 'thirdparty\dlss-sdk'
+$withDlss = (Test-Path -LiteralPath (Join-Path $dlssSdk 'LICENSE.accepted')) -and
+  (Test-Path -LiteralPath (Join-Path $dlssSdk 'lib\Windows_x86_64\x64\nvsdk_ngx_d.lib'))
+$sdkOptions = @('-DREXGLUE_BUILD_TESTS=OFF', "-DCMAKE_INSTALL_PREFIX=$(To-Slash $sdkInstall)")
+if ($withDlss) {
+  $sdkOptions += "-DREXGLUE_DLSS_SDK_DIR=$(To-Slash $dlssSdk)"
+  Write-Host 'SDK avec NVIDIA DLSS.' -ForegroundColor Green
+} else {
+  Write-Warning 'Kit SANS NVIDIA DLSS : lance tools\dlss\get-dlss.ps1 pour l''inclure.'
+}
+Invoke-CMake (@('-S', $sdkSrc, '-B', $sdkBuild) + $toolchain + $sdkOptions) 'Configuration du SDK'
 Invoke-CMake @('--build', $sdkBuild) 'Compilation du SDK'
 if (Test-Path -LiteralPath $sdkInstall) { Remove-Item -LiteralPath $sdkInstall -Recurse -Force }
 Invoke-CMake @('--install', $sdkBuild) 'Installation du SDK'
@@ -95,6 +107,13 @@ foreach ($d in 'src', 'resources') {
 
 # SDK installé
 Copy-Item -LiteralPath $sdkInstall -Destination (Join-Path $kit 'sdk') -Recurse
+if ($withDlss) {
+  # Repère lu par le builder : proposer NVIDIA DLSS au joueur.
+  @(
+    'SDK compilé avec NVIDIA DLSS 310.9.16 (https://github.com/NVIDIA/DLSS).'
+    'nvngx_dlss.dll est téléchargée par DiRT2Recomp.exe après acceptation de la licence de NVIDIA.'
+  ) | Set-Content -LiteralPath (Join-Path $kit 'sdk\DLSS.txt') -Encoding UTF8
+}
 
 # Chaîne réduite : uniquement ce que la compilation du jeu utilise.
 $tools = Join-Path $kit 'tools'
@@ -144,6 +163,10 @@ foreach ($f in 'LICENSE', 'COPYING.md', 'THIRD_PARTY.md') {
 Copy-Item -LiteralPath (Join-Path $repo 'resources\gamecontrollerdb.LICENSE.txt') -Destination (Join-Path $lic 'SDL_GameControllerDB.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'thirdparty\rexglue-sdk\thirdparty\imgui\LICENSE.txt') -Destination (Join-Path $lic 'imgui.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'builder\LISEZMOI.txt') -Destination $stage
+if ($withDlss) {
+  # Le SDK du kit contient du code objet de NVIDIA (bibliothèque NGX) : sa licence l'accompagne.
+  Copy-Item -LiteralPath (Join-Path $dlssSdk 'LICENSE.txt') -Destination (Join-Path $lic 'NVIDIA_RTX_SDKs_LICENSE.txt')
+}
 
 @(
   'DiRT 2 Recomp — kit du builder'

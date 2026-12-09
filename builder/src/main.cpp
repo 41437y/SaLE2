@@ -18,6 +18,7 @@
 #include <string>
 
 #include "builder.h"
+#include "core/dlss.h"
 #include "core/game_check.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -116,7 +117,7 @@ const ImVec4 kBad(0.92f, 0.33f, 0.30f, 1.0f);
 const ImVec4 kDim(0.62f, 0.64f, 0.68f, 1.0f);
 constexpr const wchar_t* kLicenseUrl = L"https://go.microsoft.com/fwlink/?LinkId=2086102";
 
-enum class Page { kHome, kFolders, kIso, kLicense, kBuild };
+enum class Page { kHome, kFolders, kIso, kDlss, kLicense, kBuild };
 
 struct Ui {
   HWND hwnd = nullptr;
@@ -133,6 +134,8 @@ struct Ui {
   std::optional<IsoCheck> check;
   bool accept_unknown = false;
   bool license_accepted = false;
+  bool dlss_accepted = false;
+  bool dlss_from_home = false;  // page DLSS ouverte depuis l'accueil : installer sans reconstruire
   std::string kit_missing;
   std::string message;         // information ponctuelle sur l'accueil
   std::string folders_error;   // échec de préparation d'un dossier
@@ -234,10 +237,31 @@ void StartBuild(Ui& ui) {
   ui.page = Page::kBuild;
 }
 
-void GoAfterIso(Ui& ui) {
-  ui.layout = Layout::From(ui.root, ui.settings);
+void GoToMicrosoftOrBuild(Ui& ui) {
   ui.page = ui.layout.MsvcPresent() ? Page::kBuild : Page::kLicense;
   if (ui.page == Page::kBuild) StartBuild(ui);
+}
+
+void GoAfterIso(Ui& ui) {
+  ui.layout = Layout::From(ui.root, ui.settings);
+  ui.dlss_from_home = false;
+  // NVIDIA DLSS est proposé une fois, avant la construction, si le kit le gère.
+  if (ui.layout.KitHasDlss() && ui.settings.dlss.empty()) {
+    ui.page = Page::kDlss;
+    return;
+  }
+  GoToMicrosoftOrBuild(ui);
+}
+
+void ChooseDlss(Ui& ui, bool install) {
+  ui.settings.dlss = install ? "yes" : "no";
+  ui.settings.Save(ui.layout.config_file);
+  if (ui.dlss_from_home) {
+    ui.builder->StartDlssOnly(ui.settings);
+    ui.page = Page::kBuild;
+    return;
+  }
+  GoToMicrosoftOrBuild(ui);
 }
 
 void PlayGame(Ui& ui) {
@@ -296,6 +320,16 @@ void PageHome(Ui& ui) {
   if (ImGui::Button("Dossiers…")) ui.page = Page::kFolders;
   ImGui::SameLine();
   if (ImGui::Button("Ouvrir le dossier du jeu")) OpenWithShell(ui.layout.game.wstring());
+  if (ui.layout.KitHasDlss()) {
+    ImGui::Spacing();
+    ImGui::TextColored(kDim, "NVIDIA DLSS : %s", ui.layout.DlssInstalled() ? "installé" : "non installé");
+    ImGui::SameLine();
+    if (ImGui::SmallButton("NVIDIA DLSS…")) {
+      ui.dlss_from_home = true;
+      ui.dlss_accepted = ui.settings.dlss == "yes";
+      ui.page = Page::kDlss;
+    }
+  }
 }
 
 bool FolderRow(Ui& ui, const char* id, const char* label, const char* help, fs::path& value, const fs::path& fallback,
@@ -443,6 +477,39 @@ void PageIso(Ui& ui) {
   ImGui::EndDisabled();
 }
 
+void PageDlss(Ui& ui) {
+  Title(ui, "NVIDIA DLSS (facultatif)");
+  Paragraph(
+      "Sur les cartes NVIDIA GeForce RTX, NVIDIA DLSS lisse les bords de l'image (mode DLAA), à activer "
+      "ensuite dans le menu du jeu (F10, onglet Upscaling). Les autres cartes n'en ont pas besoin : choisis "
+      "« Continuer sans DLSS ».");
+  ImGui::Spacing();
+  Paragraph(
+      "Les fichiers de NVIDIA ne sont pas fournis avec le projet : ils sont téléchargés depuis le dépôt "
+      "officiel de NVIDIA (environ 60 Mo), puis vérifiés. Ils sont soumis à la licence de NVIDIA, et non à "
+      "celle du projet. Lis-la avant de l'accepter :");
+  ImGui::Spacing();
+  if (ImGui::Button("Lire la licence de NVIDIA")) OpenWithShell(dlss::kLicenseUrl);
+  ImGui::Spacing();
+  ImGui::Checkbox("J'ai lu la licence de NVIDIA (NVIDIA RTX SDKs License) et je l'accepte", &ui.dlss_accepted);
+  ImGui::Spacing();
+  ImGui::Spacing();
+  ImGui::BeginDisabled(!ui.dlss_accepted);
+  if (BigButton(ui, ui.dlss_from_home ? "Installer DLSS" : "Installer DLSS et continuer")) ChooseDlss(ui, true);
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  if (ImGui::Button(ui.dlss_from_home ? "Retirer DLSS" : "Continuer sans DLSS",
+                    ImVec2(0, ImGui::GetFontSize() * 2.5f))) {
+    ChooseDlss(ui, false);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Retour", ImVec2(0, ImGui::GetFontSize() * 2.5f))) {
+    ui.page = ui.dlss_from_home ? Page::kHome : Page::kIso;
+  }
+  ImGui::Spacing();
+  ImGui::TextColored(kDim, "NVIDIA, GeForce RTX et DLSS sont des marques de NVIDIA Corporation.");
+}
+
 void PageLicense(Ui& ui) {
   Title(ui, "Bibliothèques Microsoft");
   Paragraph(
@@ -487,8 +554,14 @@ void PageBuild(Ui& ui) {
   for (int i = 0; i < int(StepId::kCount); ++i) {
     StepMarker(s.steps[i], t);
     const bool active = s.steps[i] == StepState::kRunning;
+    const char* skipped = "";
+    if (s.steps[i] == StepState::kSkipped) {
+      skipped = StepId(i) == StepId::kMsvc ? " (déjà présentes)" : " (sans objet)";
+    } else if (s.steps[i] == StepState::kFailed && StepId(i) == StepId::kDlss) {
+      skipped = " (échec : le jeu sera construit sans DLSS)";
+    }
     ImGui::TextColored(active ? ImVec4(1, 1, 1, 1) : (s.steps[i] == StepState::kPending ? kDim : ImVec4(0.85f, 0.86f, 0.88f, 1)),
-                       "%s%s", StepTitle(StepId(i)), s.steps[i] == StepState::kSkipped ? " (déjà présentes)" : "");
+                       "%s%s", StepTitle(StepId(i)), skipped);
   }
   ImGui::Spacing();
 
@@ -512,7 +585,13 @@ void PageBuild(Ui& ui) {
     ImGui::SameLine();
     if (ImGui::Button("Accueil", ImVec2(0, ImGui::GetFontSize() * 2.5f))) ui.page = Page::kHome;
   } else if (s.finished) {
-    if (BigButton(ui, "Réessayer")) StartBuild(ui);
+    if (BigButton(ui, "Réessayer")) {
+      if (ui.dlss_from_home) {
+        ui.builder->StartDlssOnly(ui.settings);
+      } else {
+        StartBuild(ui);
+      }
+    }
     ImGui::SameLine();
     if (ImGui::Button("Ouvrir le journal", ImVec2(0, ImGui::GetFontSize() * 2.5f)))
       OpenWithShell(ui.layout.log_file.wstring());
@@ -561,6 +640,7 @@ void Draw(Ui& ui) {
       case Page::kHome: PageHome(ui); break;
       case Page::kFolders: PageFolders(ui); break;
       case Page::kIso: PageIso(ui); break;
+      case Page::kDlss: PageDlss(ui); break;
       case Page::kLicense: PageLicense(ui); break;
       case Page::kBuild: PageBuild(ui); break;
     }
