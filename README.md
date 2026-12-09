@@ -37,8 +37,9 @@ Configurations testées :
 | NVIDIA GeForce RTX 3060 | Xbox 360 | OK |
 | AMD Radeon RX 7800 XT | PlayStation 4 | OK |
 
-Problèmes connus et limites de la v0.1 :
-- pas de ralenti de fin de course (le flashback pendant la course fonctionne) ;
+Problèmes connus et limites de la v0.1 ([détails](docs/problemes-connus.md)) :
+- pas de ralenti de fin de course (le flashback pendant la course fonctionne) — partition cache de la Xbox 360
+  non fournie, correction reportée ;
 - 30 fps, résolution et format d'origine ;
 - pas encore de jeu en réseau.
 
