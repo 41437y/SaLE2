@@ -35,6 +35,7 @@ $sysroot = "-Xmicrosoft-windows-sys-root $env:DIRT2_WINSYSROOT"
 $toolchain = @(
   '-G', 'Ninja',
   '-DCMAKE_BUILD_TYPE=Release',
+  '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release',
   "-DCMAKE_MAKE_PROGRAM=$(To-Slash $ninja)",
   "-DCMAKE_C_COMPILER=$(To-Slash "$llvm\bin\clang.exe")",
   "-DCMAKE_CXX_COMPILER=$(To-Slash "$llvm\bin\clang++.exe")",

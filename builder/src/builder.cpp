@@ -55,6 +55,19 @@ Environment ToolEnvironment(const Layout& l) {
     break;
   }
   env[L"INCLUDE"] = include;
+  // Bibliothèques : celles de xwin seulement. Sans LIB, lld-link va chercher tout seul une
+  // installation de Visual Studio et y prend ce qui manque (dont le CRT de débogage) : la
+  // construction marchait alors chez qui a Visual Studio et échouait chez les autres.
+  std::wstring lib;
+  for (const auto& vc : fs::directory_iterator(l.msvc / "VC" / "Tools" / "MSVC", ec)) {
+    lib += (vc.path() / "lib" / "x64").wstring() + L";";
+    break;
+  }
+  for (const auto& sdk : fs::directory_iterator(l.msvc / "Windows Kits" / "10" / "Lib", ec)) {
+    for (const char* sub : {"ucrt", "um"}) lib += (sdk.path() / sub / "x64").wstring() + L";";
+    break;
+  }
+  env[L"LIB"] = lib;
   return env;
 }
 
@@ -450,6 +463,9 @@ void Builder::Run(std::vector<std::uint8_t> xex, Settings settings) {
         L"-B", l.build.wstring(),
         L"-G", L"Ninja",
         L"-DCMAKE_BUILD_TYPE=Release",
+        // Les essais de compilation de CMake se font sinon en Debug, avec le CRT de débogage
+        // (msvcrtd.lib) que xwin ne fournit pas.
+        L"-DCMAKE_TRY_COMPILE_CONFIGURATION=Release",
         L"-DCMAKE_MAKE_PROGRAM=" + Widen(Slashes(l.ninja / "ninja.exe")),
         L"-DCMAKE_C_COMPILER=" + Widen(Slashes(bin / "clang.exe")),
         L"-DCMAKE_CXX_COMPILER=" + Widen(Slashes(bin / "clang++.exe")),

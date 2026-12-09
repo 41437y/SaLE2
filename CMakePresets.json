@@ -135,6 +135,7 @@
                 "CMAKE_EXE_LINKER_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT} -fuse-ld=lld",
                 "CMAKE_SHARED_LINKER_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT} -fuse-ld=lld",
                 "CMAKE_MODULE_LINKER_FLAGS": "-Xmicrosoft-windows-sys-root $env{DIRT2_WINSYSROOT} -fuse-ld=lld",
+                "CMAKE_TRY_COMPILE_CONFIGURATION": "Release",
                 "CMAKE_RC_COMPILER": "llvm-rc",
                 "CMAKE_AR": "llvm-ar"
             }

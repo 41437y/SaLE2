@@ -62,4 +62,13 @@ $env:INCLUDE = @(
   (Join-Path $sdkInc.FullName 'winrt')
 ) -join ';'
 
+# Bibliothèques de xwin seulement : sans LIB, lld-link prend celles d'un Visual Studio installé
+# (dont le CRT de débogage), et une construction peut réussir ici puis échouer chez un joueur.
+$sdkLib = Get-ChildItem -LiteralPath (Join-Path $sysroot 'Windows Kits\10\Lib') -Directory | Select-Object -First 1
+$env:LIB = @(
+  (Join-Path $vc.FullName 'lib\x64'),
+  (Join-Path $sdkLib.FullName 'ucrt\x64'),
+  (Join-Path $sdkLib.FullName 'um\x64')
+) -join ';'
+
 Write-Host "Environnement sans Visual Studio prêt (CRT $($vc.Name), SDK $($sdkInc.Name))." -ForegroundColor Green
