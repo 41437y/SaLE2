@@ -42,7 +42,9 @@ Configurations testées :
 
 Problème connu : ralentis de fin de course (`replay.pbf`) non écrits.
 
-En cours : builder (compilation chez le joueur, sans Visual Studio), voir [docs/builder.md](docs/builder.md).
+Builder joueur (`DiRT2Recomp.exe`) : fonctionnel. Le joueur choisit ses dossiers et son ISO, accepte la licence
+Microsoft ; le jeu est construit chez lui en ~3 min (RTX 3060), sans Visual Studio et sans code du jeu dans le
+kit. Voir [docs/builder.md](docs/builder.md). Prochaine étape : test chez un autre joueur.
 
 ## Compiler (Windows)
 

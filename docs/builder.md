@@ -104,6 +104,12 @@ Compile le SDK et l'installe, compile `DiRT2Recomp.exe`, assemble et compresse
 - L'exécutable Windows se compile avec MinGW (vérification) ; l'interface n'a pas pu être lancée
   hors de Windows.
 
+### Résultat (2026-12-09)
+
+Kit `ce39a39` + correctif `6673051`, sur le PC de développement : parcours complet réussi (dossiers, ISO
+reconnu, licence, téléchargement Microsoft, construction en **3 min 01 s**, JOUER). `dirt2.exe` se lance aussi
+directement depuis le dossier du jeu grâce à `dirt2.toml`.
+
 ## Étapes suivantes
 
 3. Test chez un autre joueur.
