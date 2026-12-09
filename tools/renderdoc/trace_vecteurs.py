@@ -4,9 +4,9 @@
 #   Window > Python Shell > onglet « Run Scripts » > Open… (ce fichier) > Run
 #
 # Pour chaque action entre PREMIER_EID et DERNIER_EID, écrit à côté de la capture :
-#   *_vecteurs.txt : cibles, profondeur, textures lues par le pixel shader, et la valeur de
+#   *_vecteurs_<plage>.txt : cibles, profondeur, textures lues par le pixel shader, et la valeur de
 #                    quelques pixels (voiture, piste, ciel) dans chacune d'elles ;
-#   *_shaders.txt  : le désassemblage et les constantes des pixel shaders des dessins plein écran
+#   *_shaders_<plage>.txt  : le désassemblage et les constantes des pixel shaders des dessins plein écran
 #                    de la même plage (comment le jeu fabrique ses vecteurs de mouvement).
 #
 # Les EID sont ceux de a-frame3654.rdc ; pour une autre capture, ajuster les deux valeurs.
@@ -15,18 +15,19 @@ import os
 
 import renderdoc as rd
 
-PREMIER_EID = 6000
-DERNIER_EID = 7044
-SHADERS_DEPUIS = 6973   # Désassemblage des pixel shaders à partir de cet EID.
-MAX_SHADER_DRAWS = 12
+PREMIER_EID = 2660      # Fin de la première bande de la scène (a-frame3654.rdc)…
+DERNIER_EID = 2910      # …jusqu'au début de la seconde.
+SHADERS_DEPUIS = 2660   # Désassemblage des pixel shaders à partir de cet EID.
+MAX_SHADER_DRAWS = 24   # Pixel shaders différents désassemblés au plus.
 
-# Points relevés, en fraction de la taille de la texture : (nom, x, y).
+# Points relevés, en pixels d'une image de 1280 de large : (nom, x, y). Tous dans la première
+# bande (lignes 0 à 463), pour être lisibles aussi dans les cibles de rendu de la bande.
 POINTS = [
-    ("voiture", 626.0 / 1280.0, 477.0 / 720.0),
-    ("piste", 535.0 / 1280.0, 370.0 / 720.0),
-    ("gauche", 100.0 / 1280.0, 500.0 / 720.0),
-    ("droite", 1180.0 / 1280.0, 500.0 / 720.0),
-    ("ciel", 640.0 / 1280.0, 60.0 / 720.0),
+    ("voiture", 640, 455),
+    ("piste", 535, 370),
+    ("gauche", 100, 420),
+    ("droite", 1180, 420),
+    ("ciel", 640, 60),
 ]
 
 
@@ -81,9 +82,10 @@ def shader_inputs(pipe, stage):
 
 def pixel_values(controller, tex):
     values = []
-    for label, fx, fy in POINTS:
-        x = min(int(fx * tex.width), tex.width - 1)
-        y = min(int(fy * tex.height), tex.height - 1)
+    scale = tex.width / 1280.0
+    for label, px, py in POINTS:
+        x = min(int(px * scale), tex.width - 1)
+        y = min(int(py * scale), tex.height - 1)
         try:
             v = controller.PickPixel(tex.resourceId, x, y, rd.Subresource(0, 0, 0),
                                      rd.CompType.Typeless)
@@ -150,6 +152,7 @@ def run(controller):
              "Plage : EID %d-%d" % (PREMIER_EID, DERNIER_EID), ""]
     shader_lines = ["Capture : %s" % pyrenderdoc.GetCaptureFilename(), ""]
     shader_draws = 0
+    seen_shaders = set()
     targets = controller.GetDisassemblyTargets(True)
 
     for action in actions:
@@ -205,13 +208,15 @@ def run(controller):
                 lines.append("        %s" % pixel_values(controller, textures[rid]))
         lines.append("")
 
-        if is_draw and eid >= SHADERS_DEPUIS and shader_draws < MAX_SHADER_DRAWS:
+        refl = pipe.GetShaderReflection(rd.ShaderStage.Pixel) if is_draw else None
+        if (refl is not None and eid >= SHADERS_DEPUIS and shader_draws < MAX_SHADER_DRAWS
+                and refl.resourceId not in seen_shaders):
+            seen_shaders.add(refl.resourceId)
             shader_draws += 1
-            refl = pipe.GetShaderReflection(rd.ShaderStage.Pixel)
             shader_lines.append("=" * 78)
-            shader_lines.append("EID %d  %s" % (eid, title))
+            shader_lines.append("EID %d  %s  (pixel shader %s)" % (eid, title, refl.resourceId))
             shader_lines.extend(ps_constants(controller, pipe))
-            if refl is not None and targets:
+            if targets:
                 try:
                     shader_lines.append(controller.DisassembleShader(
                         pipe.GetGraphicsPipelineObject(), refl, targets[0]))
@@ -220,11 +225,11 @@ def run(controller):
             shader_lines.append("")
 
     base = os.path.splitext(pyrenderdoc.GetCaptureFilename())[0]
-    with open(base + "_vecteurs.txt", "w", encoding="utf-8") as f:
+    with open(base + "_vecteurs_%d-%d.txt" % (PREMIER_EID, DERNIER_EID), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
-    with open(base + "_shaders.txt", "w", encoding="utf-8") as f:
+    with open(base + "_shaders_%d-%d.txt" % (PREMIER_EID, DERNIER_EID), "w", encoding="utf-8") as f:
         f.write("\n".join(shader_lines) + "\n")
-    print("Rapports écrits : %s_vecteurs.txt et %s_shaders.txt" % (base, base))
+    print("Rapports écrits à côté de la capture (_vecteurs_ et _shaders_%d-%d.txt)" % (PREMIER_EID, DERNIER_EID))
 
 
 pyrenderdoc.Replay().BlockInvoke(run)
