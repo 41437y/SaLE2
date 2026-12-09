@@ -155,7 +155,8 @@ Copy-Item -LiteralPath (Join-Path $repo 'builder\LISEZMOI.txt') -Destination $st
 $zip = "$stage.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Write-Host 'Compression...'
-& tar.exe -a -c -f $zip -C $dist $name
+# Contenu à la racine du zip : « Extraire tout » de Windows crée déjà un dossier au nom du zip.
+& tar.exe -a -c -f $zip -C $stage *
 if ($LASTEXITCODE -ne 0) { throw 'Échec de la compression' }
 
 $sw.Stop()
