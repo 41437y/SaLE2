@@ -486,7 +486,7 @@ class MenuDialog final : public rex::ui::DialogBase {
     std::array<std::string, 4> labels;
     for (int i = 0; i < 4; ++i) {
       labels[i] = std::format("{}x  -  {} x {}{}", i + 1, base_w * (i + 1), base_h * (i + 1),
-                              i == 0 ? "  (d'origine)" : "  (expérimental)");
+                              i == 0 ? "  (d'origine)" : "  - PLANTE en fin de cinématique");
     }
     ImGui::SetNextItemWidth(Row("Résolution de rendu", "Taille à laquelle le jeu dessine l'image."));
     if (ImGui::BeginCombo("##render_scale", labels[scale - 1].c_str())) {
@@ -501,9 +501,9 @@ class MenuDialog final : public rex::ui::DialogBase {
     if (scale > 1) {
       ImGui::PushStyleColor(ImGuiCol_Text, kOrange);
       ImGui::PushTextWrapPos(0.0f);
-      ImGui::TextUnformatted("Attention : au-dessus de 1x, le jeu peut planter à la fin d'une "
-                             "cinématique (problème connu). Passez les cinématiques avec Start, "
-                             "ou revenez en 1x.");
+      ImGui::TextUnformatted("ATTENTION - PLANTAGE : au-dessus de 1x, le jeu plante à la fin "
+                             "de chaque cinématique (problème connu, correction prévue). "
+                             "Passez toujours les cinématiques avec Start, ou revenez en 1x.");
       ImGui::PopTextWrapPos();
       ImGui::PopStyleColor();
     }
