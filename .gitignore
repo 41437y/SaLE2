@@ -1,0 +1,57 @@
+# ==========================================================
+# AUCUN fichier du jeu ne doit jamais être versionné.
+# ==========================================================
+
+# Images disque et conteneurs Xbox 360
+*.iso
+*.xiso
+*.god
+*.stfs
+*.xcp
+
+# Exécutables et mises à jour du jeu
+*.xex
+*.xexp
+default*.exe
+default*.bin
+TU_*
+tu*.xexp
+
+# Fichiers extraits du jeu (à placer dans game/ localement)
+game/
+extracted/
+dump/
+assets/
+
+# Code C++ généré à partir du XEX (dérivé du code de Codemasters)
+generated/
+ppc/
+*_recomp*.cpp
+*_recomp*.h
+ppc_func_mapping*
+ppc_context*
+
+# Build
+build/
+out/
+cmake-build-*/
+*.obj
+*.o
+*.pdb
+*.ilk
+*.lib
+*.dll
+*.exe
+
+# Données utilisateur
+saves/
+*.log
+config.user.toml
+
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.user
+Thumbs.db
+.DS_Store

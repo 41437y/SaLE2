@@ -1,2 +1,31 @@
 # dirt2recomp
-recompilation de dirt2 sur xbox360 pour pc
+
+Recompilation statique de **Colin McRae: DiRT 2** (Xbox 360) pour PC, basée sur le [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) et inspirée de la recomp Daytona USA (XBLA).
+
+> **Aucun fichier du jeu n'est fourni ni versionné ici.** Chaque joueur doit utiliser son propre exemplaire Xbox 360 du jeu.
+
+## Objectif
+
+Jouer à deux à DiRT 2 dans les meilleures conditions possibles : image moderne, fluidité, contrôles complets et jeu en réseau.
+
+Voir le cadrage complet : [docs/cadrage.md](docs/cadrage.md)
+
+## Structure
+
+```
+thirdparty/rexglue-sdk/   SDK de recompilation (sous-module)
+config/                   configuration de recomp, patchs, adresses de fonctions
+src/                      runtime : rendu, entrées, réseau, menu en surimpression
+installer/                installeur (ISO -> jeu installé)
+docs/                     cadrage, notes d'analyse
+```
+
+## Cloner
+
+```
+git clone --recursive https://github.com/41437y/dirt2recomp
+```
+
+## État
+
+Phase 0 — analyse du `default.xex` (en cours).
