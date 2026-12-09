@@ -60,3 +60,21 @@ Capture `a-frame3654.rdc` (une image complète, jeu limité à 30 images/s), ana
 
 **Point d'insertion de DLSS : juste après la grille plein écran (EID 7044), avant le
 premier élément du HUD.** Limite : le flou de mouvement est déjà appliqué à ce stade.
+
+### Entrées du DLSS (trace mémoire du SDK, course, 2026-12-09)
+
+La trace `gpu.d3d12.trace_memory_in_frames` (journal, lignes `Trace:`) donne l'ordre réel d'une
+image, pré-passe comprise, que la capture RenderDoc n'avait pas :
+
+1. **Pré-passe 1280x720 sans MSAA** (environ 250 dessins, profondeur EDRAM 736t) : la couleur est
+   recopiée à `0x1ACEE000`, c'est la texture des **vecteurs de mouvement** (8 bits par axe, zéro
+   à 0,5, objets mobiles compris) ; la **profondeur** est recopiée à `0x1A5BE000` (format 24_8).
+2. Ombres projetées à l'écran (lit la profondeur et l'ombre 1024x1024) → `0x1A215000`.
+3. Scène 4xMSAA en bandes → `0x1A956000` (image complète, contiguë).
+4. Bloom, luminance.
+5. **Composition** (grille de 28800 indices) : lit la scène, les vecteurs, la profondeur, le flou
+   320x180, le bloom et la luminance. Le DLSS se branche juste après.
+
+La profondeur et les vecteurs existent donc en pleine image, sans bandes ni MSAA : pas de
+recollage. Reste à lire l'échelle des vecteurs (constantes des shaders, réglage
+`gpu.d3d12.trace_shader_constants`).
