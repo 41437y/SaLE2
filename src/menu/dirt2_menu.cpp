@@ -172,13 +172,26 @@ rex::hid::PadState ReadAllPads(rex::hid::IInputSystem& input, bool ui_blocked) {
 class MenuContext;
 MenuContext* g_context = nullptr;
 
+/**
+ * Dernier état des manettes, écrit par le fil de surveillance et lu par le menu.
+ *
+ * Le menu ne lit jamais les manettes lui-même : il est dessiné sur le fil de l'interface, et la
+ * lecture des manettes peut attendre ce même fil pendant qu'un fil du jeu tient le verrou des
+ * manettes. Le jeu se figeait.
+ */
+struct PadSnapshot {
+  std::atomic<rex::u16> buttons{0};
+  std::atomic<rex::i16> thumb_lx{0};
+  std::atomic<rex::i16> thumb_ly{0};
+};
+
 /** Ce dont le menu a besoin, partagé avec la fabrique de l'overlay (pointeur de fonction). */
 class MenuContext {
  public:
   rex::ui::IUISystem& ui;
-  rex::hid::IInputSystem& input;
   rex::ISettingsRegistry& settings;
   std::function<void()> request_restart;
+  PadSnapshot pad;
 };
 
 class MenuDialog final : public rex::ui::DialogBase {
@@ -243,7 +256,10 @@ class MenuDialog final : public rex::ui::DialogBase {
   // --- Manette -----------------------------------------------------------------------------
 
   void FeedPad(ImGuiIO& io) {
-    const rex::hid::PadState pad = ReadAllPads(ctx_.input, true);
+    rex::hid::PadState pad;
+    pad.buttons = ctx_.pad.buttons.load(std::memory_order_relaxed);
+    pad.thumb_lx = ctx_.pad.thumb_lx.load(std::memory_order_relaxed);
+    pad.thumb_ly = ctx_.pad.thumb_ly.load(std::memory_order_relaxed);
     const rex::u16 pressed = static_cast<rex::u16>(pad.buttons & ~previous_buttons_);
     for (const PadKeyMap& map : kPadKeys) {
       io.AddKeyEvent(map.key, (pad.buttons & map.button) != 0);
@@ -651,7 +667,7 @@ MenuSystem::~MenuSystem() {
 
 rex::Result<void> MenuSystem::Install() {
   delete g_context;
-  g_context = new MenuContext{ui_, input_, settings_, request_restart_};
+  g_context = new MenuContext{ui_, settings_, request_restart_, {}};
 
   const rex::ui::OverlayConfig overlays[] = {
       {kMenuOverlayName, rex::KeyChord{rex::VirtualKey::kF10, rex::KeyModifiers::kNone},
@@ -684,12 +700,19 @@ void MenuSystem::PadWatchLoop(std::stop_token stop) {
   bool chord_was_down = true;  // Pas d'ouverture si la combinaison est tenue au lancement.
   while (!stop.stop_requested()) {
     std::this_thread::sleep_for(16ms);
-    // Menu fermé : ouverture à la combinaison. Menu ouvert, le menu gère lui-même la fermeture.
-    if (ui_.IsExclusiveInputActive()) {
+    // Hors du fil de l'interface : la lecture peut attendre ce fil sans risque.
+    const bool blocked = ui_.IsExclusiveInputActive();
+    const rex::hid::PadState pad = ReadAllPads(input_, blocked);
+    if (g_context) {
+      g_context->pad.buttons.store(pad.buttons, std::memory_order_relaxed);
+      g_context->pad.thumb_lx.store(pad.thumb_lx, std::memory_order_relaxed);
+      g_context->pad.thumb_ly.store(pad.thumb_ly, std::memory_order_relaxed);
+    }
+    // Menu ouvert : il gère lui-même la fermeture à partir de cet état.
+    if (blocked) {
       chord_was_down = true;
       continue;
     }
-    const rex::hid::PadState pad = ReadAllPads(input_, false);
     const bool chord_down = (pad.buttons & kMenuChord) == kMenuChord;
     if (chord_down && !chord_was_down) {
       ui_.PostTask([&ui = ui_] { ui.ShowOverlay(kMenuOverlayName, true); });
