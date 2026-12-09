@@ -83,7 +83,13 @@ Invoke-CMake @('--build', $builderBuild) 'Compilation du builder'
 
 # 3. Assemblage
 $commit = (git -C $repo rev-parse --short HEAD).Trim()
-$dirty = git -C $repo status --porcelain
+# « -modif » : des fichiers suivis par git diffèrent du commit, le kit ne correspond donc à aucune
+# version publiée. Les fichiers non suivis (captures, journaux) ne comptent pas.
+$dirty = git -C $repo status --porcelain --untracked-files=no
+if ($dirty) {
+  Write-Warning 'Fichiers modifiés par rapport au commit (le kit sera marqué -modif) :'
+  $dirty | ForEach-Object { Write-Warning "  $_" }
+}
 $suffix = if ($dirty) { '-modif' } else { '' }
 $name = 'DiRT2Recomp-Builder-{0}-{1}{2}' -f (Get-Date -Format 'yyyyMMdd'), $commit, $suffix
 $dist = Join-Path $repo 'dist'
