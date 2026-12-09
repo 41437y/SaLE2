@@ -1,7 +1,6 @@
-// Ressources de DiRT2Recomp.exe : manifeste (DPI, contrôles communs) et informations de version.
+// Ressources de DiRT2Recomp.exe : informations de version.
+// Le manifeste est celui que CMake intègre à l'édition des liens ; le DPI est réglé dans le code.
 #include <windows.h>
-
-1 RT_MANIFEST "app.manifest"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 0,1,0,0

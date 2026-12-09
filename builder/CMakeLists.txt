@@ -30,8 +30,3 @@ set_target_properties(dirt2_builder PROPERTIES OUTPUT_NAME "DiRT2Recomp")
 target_include_directories(dirt2_builder PRIVATE src ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 target_compile_definitions(dirt2_builder PRIVATE UNICODE _UNICODE IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 target_link_libraries(dirt2_builder PRIVATE d3d11 dxgi d3dcompiler comdlg32 shell32 ole32 dwmapi)
-# Le manifeste vient de src/resources.rc (DPI, UTF-8, contrôles communs) : pas de second manifeste
-# généré par CMake, sinon lld-link refuse la ressource en double.
-if (MSVC OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-  target_link_options(dirt2_builder PRIVATE "LINKER:/MANIFEST:NO")
-endif ()
