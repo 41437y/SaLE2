@@ -153,6 +153,12 @@ pixels où le jeu n'écrit pas de mouvement gardent la valeur d'effacement (0), 
 mouvement maximal (20 pixels) ; DLSS y jetait son historique. Depuis le SDK `14ebb97`, une
 composante à 0 ou 1 compte comme immobile (`dlss_motion_reject_extremes`).
 
+Vidage (bouton de trace du menu F10, `dlss_dump_motion.bin`) : sur le magazine, 85 % des pixels
+avaient un pas de 8 bits d'écart avec « immobile » sur les deux axes (0,157 pixel). Immobile vaut
+0,5, à mi-chemin entre les codes 127 et 128, et l'arrondi tombe sur l'un ou l'autre d'une image et
+d'un pixel à l'autre : DLSS voyait la scène sauter d'un sixième de pixel au hasard. Les deux codes
+valent maintenant « immobile » (`dlss_motion_dead_zone`).
+
 Le jitter s'arrête quand DLSS n'a pas reçu la scène depuis 8 présentations (menus,
 chargements), où rien ne le corrigeait.
 
