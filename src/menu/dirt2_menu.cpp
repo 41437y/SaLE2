@@ -586,6 +586,14 @@ class MenuDialog final : public rex::ui::DialogBase {
                              : ratio >= 1.85f ? "Performance"
                              : ratio >= 1.6f  ? "Équilibré"
                                               : "Qualité";
+          // Biais de mip : le SDK prend déjà log2(rendu / écran) ; ceci s'y ajoute (0 conseillé).
+          float lod = -GetFloat("gpu.d3d12.dlss_texture_lod_bias", 0.0f);
+          ImGui::SetNextItemWidth(Row("Finesse des textures",
+                                      "0 = réglage conseillé par NVIDIA. Plus haut : textures plus "
+                                      "fines mais risque de scintillement ; plus bas : plus douces."));
+          if (ImGui::SliderFloat("##dlss_lod", &lod, -1.0f, 1.0f, "%+.2f")) {
+            Set("gpu.d3d12.dlss_texture_lod_bias", std::format("{:.2f}", -lod));
+          }
           Note(std::format("Rendu en {:.0f}p agrandi à {:.0f}p par DLSS (x{:.2f}, mode {}). "
                            "FSR et CAS ci-dessus n'ont alors plus rien à agrandir. Moins de "
                            "rendu = plus d'images par seconde : réglez la résolution de rendu "

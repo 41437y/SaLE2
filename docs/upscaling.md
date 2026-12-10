@@ -177,8 +177,11 @@ d'affichage ne ressemble pas à la scène et rien n'est agrandi par DLSS : envoy
 Réglages : `dlss_output_scale` (0 = taille à l'écran, sinon facteur fixe 1 à 3, pratique en
 fenêtre), `dlss_hud_threshold` (0,012).
 
-Pas encore fait : biais de mip des textures (DLSS conseille des textures plus fines en
-upscaling), HUD à la résolution de l'écran.
+Biais de mip (SDK `af5fd62`) : les dessins de la scène (ceux qui reçoivent le jitter) échantillonnent leurs
+textures avec un biais de log2(rendu / sortie), −1 à 2x, comme le demande NVIDIA ; réglable en
+plus avec `dlss_texture_lod_bias` (menu F10 : « Finesse des textures », 0 conseillé).
+
+Non prévu : HUD à la résolution de l'écran (pas un besoin pour ce jeu).
 
 #### Outils de mise au point
 
