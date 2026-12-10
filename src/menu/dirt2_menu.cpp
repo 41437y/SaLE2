@@ -119,8 +119,9 @@ constexpr std::array kEffects = {
 };
 
 constexpr std::array kDlssModes = {
+    // DLAA n'est pas proposé : sans intérêt ici, et Super Resolution en fait déjà quand l'écran
+    // n'est pas plus grand que le rendu. Le SDK garde le mode.
     Choice{"Désactivé", "off"},
-    Choice{"DLAA (anticrénelage, résolution native)", "dlaa"},
     Choice{"Super Resolution (agrandit jusqu'à l'écran)", "upscale"},
 };
 
@@ -565,10 +566,11 @@ class MenuDialog final : public rex::ui::DialogBase {
     Section("NVIDIA DLSS");
     const std::string status = Get("gpu.d3d12.dlss_status");
     if (status == "available") {
+      // Un ancien réglage « dlaa » (v0.2.2) passe à Super Resolution, qui le couvre.
+      if (Get("gpu.d3d12.dlss") == "dlaa") Set("gpu.d3d12.dlss", "upscale");
       ChoiceRow("DLSS", "##dlss", kDlssModes, "gpu.d3d12.dlss",
-                "S'applique tout de suite. DLAA lisse les bords à la résolution de rendu. Super "
-                "Resolution agrandit l'image jusqu'à la taille de l'écran, l'interface du jeu "
-                "restant à la résolution de rendu.");
+                "S'applique tout de suite. Super Resolution agrandit l'image jusqu'à la taille de "
+                "l'écran, l'interface du jeu restant à la résolution de rendu.");
       if (Get("gpu.d3d12.dlss") == "upscale") {
         const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
         const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
