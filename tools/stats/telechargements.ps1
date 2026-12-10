@@ -6,7 +6,7 @@ $releases = Invoke-RestMethod "https://api.github.com/repos/$depot/releases?per_
 $lignes = foreach ($r in $releases) {
     [pscustomobject]@{
         Version         = $r.tag_name
-        Date            = ([string]$r.published_at).Substring(0, 10)
+        Date            = if ($r.published_at -is [datetime]) { $r.published_at.ToString('yyyy-MM-dd') } else { ([string]$r.published_at).Substring(0, 10) }
         Telechargements = [int](($r.assets | Measure-Object -Property download_count -Sum).Sum)
         Fichiers        = ($r.assets | ForEach-Object { "$($_.name) ($($_.download_count))" }) -join ', '
     }
