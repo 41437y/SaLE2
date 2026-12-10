@@ -124,13 +124,13 @@ Le journal dit `DLSS: available`, `DLSS: DLAA at 1280x720`, puis toutes les 300 
 Le SDK ne décale jamais les dessins en coordonnées écran (`clip_disable`) : les points des tests
 d'occultation des lueurs et reflets de lumière, qui clignotaient sinon.
 
-### DLSS Super Resolution (`dlss = 'upscale'`) — à tester (2026-12-10)
+### DLSS Super Resolution (`dlss = 'upscale'`) — fonctionne en course (2026-12-10)
 
 Le jeu rend à la résolution de rendu (onglet Affichage du menu F10), DLSS agrandit la scène jusqu'à
 la taille de l'image du jeu à l'écran (au plus 3x par axe), et l'interface du jeu reste à la
 résolution de rendu.
 
-Fonctionnement (SDK `9e0e98b`) :
+Fonctionnement (SDK `227e249`) :
 1. Après la composition (`A8658349E7515F4A`), le SDK copie la scène, la donne à DLSS, et laisse la
    cible de rendu au jeu, qui dessine son HUD dessus comme d'habitude.
    L'image DLSS, ramenée à la résolution de rendu, est recopiée dans la cible de rendu : le HUD
@@ -141,6 +141,11 @@ Fonctionnement (SDK `9e0e98b`) :
    ou effet ajouté après la composition, pris dans le tampon d'affichage agrandi en bilinéaire.
 3. Un écran sans composition (menus, chargements) ou un effet plein écran (fondu, pause) donne donc
    simplement l'image habituelle, agrandie par le présentateur.
+
+Mesuré en course (1x → 1440p) : 0,1 à 3 % de l'image gardés du jeu (le HUD), rouge et bleu dans
+le même ordre. L'écran de chargement (magazine) passe aussi par la composition mais n'a pas de
+dessin décalé par le jitter (sans MSAA, semble-t-il) : DLSS reçoit alors un jitter nul, sinon il
+faisait trembler l'image.
 
 Le jitter s'arrête quand DLSS n'a pas reçu la scène depuis 8 présentations (menus,
 chargements), où rien ne le corrigeait.
