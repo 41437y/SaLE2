@@ -130,14 +130,20 @@ Le jeu rend à la résolution de rendu (onglet Affichage du menu F10), DLSS agra
 la taille de l'image du jeu à l'écran (au plus 3x par axe), et l'interface du jeu reste à la
 résolution de rendu.
 
-Fonctionnement (SDK `433eecf`) :
+Fonctionnement (SDK `9e0e98b`) :
 1. Après la composition (`A8658349E7515F4A`), le SDK copie la scène, la donne à DLSS, et laisse la
    cible de rendu au jeu, qui dessine son HUD dessus comme d'habitude.
+   L'image DLSS, ramenée à la résolution de rendu, est recopiée dans la cible de rendu : le HUD
+   et les effets se dessinent sur une image stable (sinon, tout ce qui venait du tampon d'affichage
+   tremblait du jitter, jusqu'à un pixel de rendu).
 2. À la présentation, une passe compare le tampon d'affichage avec la copie de la scène. Pixel
    identique (à `dlss_hud_threshold` près) : scène, pris dans l'image DLSS. Pixel différent : HUD
    ou effet ajouté après la composition, pris dans le tampon d'affichage agrandi en bilinéaire.
 3. Un écran sans composition (menus, chargements) ou un effet plein écran (fondu, pause) donne donc
    simplement l'image habituelle, agrandie par le présentateur.
+
+Le jitter s'arrête quand DLSS n'a pas reçu la scène depuis 8 présentations (menus,
+chargements), où rien ne le corrigeait.
 
 Le mode de qualité DLSS suit le rapport : < 1,6 Qualité, < 1,85 Équilibré, < 2,6 Performance,
 sinon Ultra Performance ; le jitter passe de 16 à jusqu'à 72 phases (8 par pixel de sortie).
