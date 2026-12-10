@@ -192,7 +192,7 @@ Non prévu : HUD à la résolution de l'écran (pas un besoin pour ce jeu).
 
 ## Génération d'images AMD FSR — première version, à tester (2026-12-10)
 
-SDK `871c1a6`. Réglage `gpu.d3d12.frame_generation = 'fsr'` (menu F10, onglet *Performances*),
+SDK `516212e`. Réglage `gpu.d3d12.frame_generation = 'fsr'` (menu F10, onglet *Performances*),
 appliqué au lancement suivant ; il faut les DLL signées d'AMD à côté de `dirt2.exe`
 (`tools\fidelityfx\get-fidelityfx.ps1`, puis recompiler).
 
