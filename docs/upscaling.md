@@ -147,6 +147,12 @@ le même ordre. L'écran de chargement (magazine) passe aussi par la composition
 dessin décalé par le jitter (sans MSAA, semble-t-il) : DLSS reçoit alors un jitter nul, sinon il
 faisait trembler l'image.
 
+Magazine qui tremblait encore : il tremblait du jitter, et ne tremblait plus avec les vecteurs de
+mouvement coupés (`dlss_motion_scale_x/y = 0`, vidéo mesurée image par image). Hypothèse : des
+pixels où le jeu n'écrit pas de mouvement gardent la valeur d'effacement (0), lue comme le
+mouvement maximal (20 pixels) ; DLSS y jetait son historique. Depuis le SDK `14ebb97`, une
+composante à 0 ou 1 compte comme immobile (`dlss_motion_reject_extremes`).
+
 Le jitter s'arrête quand DLSS n'a pas reçu la scène depuis 8 présentations (menus,
 chargements), où rien ne le corrigeait.
 
