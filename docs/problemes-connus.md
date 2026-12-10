@@ -26,6 +26,36 @@ dirt2.exe --title.game_root=<ISO> --log.categories.kernel=debug --log.categories
 
 **Statut** : reporté.
 
+## Textures manquantes pendant une course (testeur, Radeon RX 7800 XT) — à analyser
+
+Signalé le 2026-12-10 par un testeur : des textures manquaient pendant sa course. Journal reçu
+(`dirt2_002.log`, archivé ici en résumé).
+
+- Configuration : AMD Radeon RX 7800 XT, jeu installé par le builder dans `C:\Program Files\DiRT2PC`,
+  SDK `0.13.1.32-dev.gaf5fd627` (build de développement du 2026-12-10, avec Super Resolution et le
+  biais de mip ; pas une version publiée).
+- DLSS : `NGX is not available (0xBAD00001)`, normal sur AMD ; donc pas de jitter ni de biais de mip
+  (ils ne s'appliquent qu'avec DLSS actif), et le chemin des cibles de rendu est le même que sur
+  NVIDIA (cibles de rendu de l'hôte, ROV seulement sur Intel).
+- Rien dans le journal ne pointe vers les textures : pas d'erreur GPU pendant les courses
+  (07:33 et 07:38, chargements de replay habituels), sauvegardes et succès normaux. L'erreur
+  `indirect buffer failed to execute a packet` arrive à la fermeture du jeu, comme chez nous.
+- `Recovered stale physical page protection 82343 times` à la fermeture (session de 17 minutes),
+  contre 4 000 à 10 000 dans nos journaux de sessions de 3 à 5 minutes : à surveiller (mémoire
+  partagée et surveillance des pages des textures), sans être une preuve.
+
+Pistes à vérifier :
+1. Le correctif des copies de rendu « rapides » (SDK `6aef82d`, v0.2.2) saute une copie quand la
+   précédente n'est pas finie : sur une autre carte, au rythme différent, une texture issue d'une
+   copie de rendu pourrait rester vide. Test : `gpu.xenos.readback_resolve` = `full` (lent) ou
+   l'ancien comportement, pour voir si le problème disparaît.
+2. Lien avec la surveillance des pages (le compteur ci-dessus) : textures du jeu chargées au mauvais
+   moment.
+3. Spécifique à AMD : faire tester la même course sur NVIDIA, avec le même build.
+
+À demander au testeur : une capture d'écran ou une vidéo, la piste et le véhicule, si c'est
+reproductible, et s'il l'avait déjà avec la v0.2.1 (avant le correctif des copies).
+
 ## Résolus
 
 ### Décor lointain qui « clignote » (bâtiments au mauvais éclairage) — corrigé en v0.2.2
