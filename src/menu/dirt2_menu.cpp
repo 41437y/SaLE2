@@ -649,6 +649,14 @@ class MenuDialog final : public rex::ui::DialogBase {
       status_ = "Trace dans environ une demi-seconde : le journal grossit de quelques Mo.";
       status_error_ = false;
     }
+    // Le jeu se met en pause quand le menu s'ouvre : pour tracer une image en mouvement, la trace
+    // part environ 10 secondes plus tard, le temps de reprendre la course.
+    if (ImGui::Button("Tracer 2 images dans 10 secondes (en roulant)")) {
+      trace_requests_ = trace_requests_ % 2 + 1;
+      Set("gpu.d3d12.trace_memory_in_frames", std::to_string(600 + trace_requests_));
+      status_ = "Trace dans environ 10 secondes : ferme le menu, reprends la course et roule.";
+      status_error_ = false;
+    }
   }
 
   void DrawPerformance() {
