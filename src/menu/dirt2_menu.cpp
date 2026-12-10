@@ -320,6 +320,8 @@ class MenuDialog final : public rex::ui::DialogBase {
     return setting ? (*setting)->GetText() : std::string();
   }
 
+  int trace_requests_ = 0;
+
   void Set(std::string_view name, std::string_view value) {
     if (auto result = ctx_.settings.SetText(name, value); !result) {
       status_ = std::format("Impossible de changer {} : {}", name, result.error().message);
@@ -602,6 +604,17 @@ class MenuDialog final : public rex::ui::DialogBase {
       Note("DLSS : demande une carte NVIDIA GeForce RTX.");
     } else {
       Note("DLSS : demande le rendu Direct3D 12.");
+    }
+    if (status == "available") {
+      // Mise au point : une trace des dessins de 2 images dans le journal, sur l'écran en cours
+      // (chaque nouvelle valeur arme une trace ; réglage jamais enregistré).
+      ImGui::Spacing();
+      if (ImGui::Button("Tracer 2 images dans le journal (mise au point)")) {
+        trace_requests_ = trace_requests_ % 2 + 1;
+        Set("gpu.d3d12.trace_memory_in_frames", std::to_string(30 + trace_requests_));
+        status_ = "Trace dans environ une demi-seconde : le journal grossit de quelques Mo.";
+        status_error_ = false;
+      }
     }
     if (status == "available" || status == "needs_driver") {
       Note("Utilise NVIDIA DLSS. NVIDIA, GeForce RTX et DLSS sont des marques de NVIDIA "
