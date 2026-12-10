@@ -35,7 +35,12 @@ class Dirt2App : public rex::app::TitleApp {
     // calculées depuis sa profondeur changent à chaque image et clignotent.
     // Ignorés sans le pilote D3D12 : (void) plutôt que REX_TRY_VOID.
     const std::pair<const char*, const char*> dlss_defaults[] = {
-        {"gpu.d3d12.dlss_after_pixel_shader", "A8658349E7515F4A"},
+        // En course, la composition est une variante (0A8C8EB54656A139) qui lit les vecteurs au
+        // fetch 1 mais pas la profondeur : la profondeur est copiée au masque d'ombre plein écran
+        // (18753C34E1722B93, fetch 0), dessiné avant dans les deux cas.
+        {"gpu.d3d12.dlss_after_pixel_shader", "A8658349E7515F4A,0A8C8EB54656A139"},
+        {"gpu.d3d12.dlss_depth_pixel_shader", "18753C34E1722B93"},
+        {"gpu.d3d12.dlss_depth_pixel_shader_fetch", "0"},
         {"gpu.d3d12.dlss_motion_fetch", "1"},
         {"gpu.d3d12.dlss_depth_fetch", "2"},
         {"gpu.d3d12.dlss_motion_swap_xy", "true"},
@@ -47,8 +52,10 @@ class Dirt2App : public rex::app::TitleApp {
         {"gpu.d3d12.dlss_motion_scale_x", "-40"},
         {"gpu.d3d12.dlss_motion_scale_y", "-40"},
         // Génération d'images AMD FSR : la caméra vient de la vue-projection de l'image en cours,
-        // c133 à c136 du vertex shader de la pré-passe des vecteurs de mouvement.
-        {"gpu.d3d12.frame_generation_camera_vertex_shader", "902A2C3CB2AE4E22"},
+        // c133 à c136 du vertex shader de la pré-passe des vecteurs de mouvement (en course, le
+        // plus fréquent de la pré-passe est C819EAF35E58EC27 : à vérifier, une matrice qui n'a pas
+        // la forme d'une vue-projection est ignorée).
+        {"gpu.d3d12.frame_generation_camera_vertex_shader", "902A2C3CB2AE4E22,C819EAF35E58EC27"},
         {"gpu.d3d12.frame_generation_camera_constant", "133"},
     };
     for (const auto& [name, value] : dlss_defaults) {
