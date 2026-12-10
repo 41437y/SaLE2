@@ -118,12 +118,6 @@ constexpr std::array kEffects = {
     Choice{"AMD FidelityFX FSR 1", "fsr"},
 };
 
-constexpr std::array kDlssModes = {
-    // DLAA n'est pas proposé : sans intérêt ici, et Super Resolution en fait déjà quand l'écran
-    // n'est pas plus grand que le rendu. Le SDK garde le mode.
-    Choice{"Désactivé", "off"},
-    Choice{"Super Resolution (agrandit jusqu'à l'écran)", "upscale"},
-};
 
 constexpr std::array kFrameLimits = {
     Choice{"Aucune", "0"},     Choice{"30 images/s", "30"},   Choice{"60 images/s", "60"},
@@ -514,13 +508,54 @@ class MenuDialog final : public rex::ui::DialogBase {
                      io.DisplaySize.y * io.DisplayFramebufferScale.y));
   }
 
+  // Une seule liste de méthodes : celles du présentateur (bilinéaire, CAS, FSR 1) et NVIDIA DLSS,
+  // proposé seulement là où il fonctionne (le pilote D3D12 écrit gpu.d3d12.dlss_status).
   void DrawUpscaling(const ImGuiIO& io) {
-    Section("Méthode");
-    ChoiceRow("Upscaling", "##effect", kEffects, "gpu.xenos.present_effect",
-              "S'applique tout de suite. FSR et CAS demandent le rendu Direct3D 12.");
+    const std::string dlss_status = Get("gpu.d3d12.dlss_status");
+    const bool dlss_available = dlss_status == "available";
+    // Un ancien réglage « dlaa » (v0.2.2) passe à Super Resolution, qui le couvre.
+    if (dlss_available && Get("gpu.d3d12.dlss") == "dlaa") Set("gpu.d3d12.dlss", "upscale");
+    const bool dlss_on = dlss_available && Get("gpu.d3d12.dlss") == "upscale";
     const std::string effect = Get("gpu.xenos.present_effect");
 
-    if (effect == "cas") {
+    Section("Méthode");
+    const char* kDlssLabel = "NVIDIA DLSS Super Resolution";
+    const char* preview = kDlssLabel;
+    if (!dlss_on) {
+      preview = effect.c_str();
+      for (const Choice& choice : kEffects) {
+        if (effect == choice.value) preview = choice.label;
+      }
+    }
+    ImGui::SetNextItemWidth(Row("Upscaling", "S'applique tout de suite. FSR, CAS et DLSS "
+                                             "demandent le rendu Direct3D 12."));
+    if (ImGui::BeginCombo("##upscaler", preview)) {
+      for (const Choice& choice : kEffects) {
+        const bool selected = !dlss_on && effect == choice.value;
+        if (ImGui::Selectable(choice.label, selected)) {
+          Set("gpu.d3d12.dlss", "off");
+          Set("gpu.xenos.present_effect", choice.value);
+        }
+        if (selected) ImGui::SetItemDefaultFocus();
+      }
+      if (dlss_available) {
+        if (ImGui::Selectable(kDlssLabel, dlss_on)) {
+          // DLSS sort à la taille de l'écran : le présentateur n'a plus rien à agrandir.
+          Set("gpu.xenos.present_effect", "bilinear");
+          Set("gpu.d3d12.dlss", "upscale");
+        }
+        if (dlss_on) ImGui::SetItemDefaultFocus();
+      }
+      ImGui::EndCombo();
+    }
+
+    const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
+    const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
+    const float screen_h = io.DisplaySize.y * io.DisplayFramebufferScale.y;
+
+    if (dlss_on) {
+      DrawDlss(render_h, screen_h);
+    } else if (effect == "cas") {
       Section("CAS");
       float sharpness = GetFloat("gpu.xenos.present_cas_sharpness", 0.0f);
       ImGui::SetNextItemWidth(Row("Netteté supplémentaire"));
@@ -544,91 +579,69 @@ class MenuDialog final : public rex::ui::DialogBase {
       }
     }
 
-    DrawDlss(io);
-
-    const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
-    const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
-    const float screen_h = io.DisplaySize.y * io.DisplayFramebufferScale.y;
-    ImGui::Spacing();
-    if (screen_h > render_h * 1.05f) {
-      Note(std::format("Image du jeu en {:.0f}p agrandie à {:.0f}p : l'upscaling agit.",
-                       render_h, screen_h));
-    } else {
-      Note(std::format("Image du jeu en {:.0f}p sur un écran de {:.0f}p : rien à agrandir, "
-                       "CAS ne fera qu'accentuer la netteté. Baissez la résolution de rendu "
-                       "(onglet Affichage) pour profiter de FSR.",
-                       render_h, screen_h));
+    if (!dlss_on) {
+      ImGui::Spacing();
+      if (screen_h > render_h * 1.05f) {
+        Note(std::format("Image du jeu en {:.0f}p agrandie à {:.0f}p : l'upscaling agit.",
+                         render_h, screen_h));
+      } else {
+        Note(std::format("Image du jeu en {:.0f}p sur un écran de {:.0f}p : rien à agrandir, "
+                         "CAS ne fera qu'accentuer la netteté. Baissez la résolution de rendu "
+                         "(onglet Affichage) pour profiter de l'upscaling.",
+                         render_h, screen_h));
+      }
+      // Pourquoi DLSS n'est pas dans la liste.
+      if (dlss_status == "needs_driver") {
+        Note("NVIDIA DLSS : votre carte le permet, mais son pilote est trop ancien. Mettez à jour "
+             "le pilote NVIDIA pour l'ajouter à la liste.");
+      } else if (dlss_status == "not_installed") {
+        Note("NVIDIA DLSS n'est pas installé. Relancez DiRT2Recomp.exe, puis « NVIDIA DLSS… » sur "
+             "l'écran d'accueil (licence de NVIDIA à accepter, environ 60 Mo).");
+      } else if (dlss_status == "not_built") {
+        Note("NVIDIA DLSS : cette version a été compilée sans le SDK NVIDIA DLSS "
+             "(tools\\dlss\\get-dlss.ps1, puis recompiler).");
+      }
+    }
+    if (dlss_available || dlss_status == "needs_driver") {
+      Note("Utilise NVIDIA DLSS. NVIDIA, GeForce RTX et DLSS sont des marques de NVIDIA "
+           "Corporation.");
     }
   }
 
-  // DLSS n'est proposé que là où il fonctionne : le pilote D3D12 écrit gpu.d3d12.dlss_status.
-  void DrawDlss(const ImGuiIO& io) {
-    Section("NVIDIA DLSS");
-    const std::string status = Get("gpu.d3d12.dlss_status");
-    if (status == "available") {
-      // Un ancien réglage « dlaa » (v0.2.2) passe à Super Resolution, qui le couvre.
-      if (Get("gpu.d3d12.dlss") == "dlaa") Set("gpu.d3d12.dlss", "upscale");
-      ChoiceRow("DLSS", "##dlss", kDlssModes, "gpu.d3d12.dlss",
-                "S'applique tout de suite. Super Resolution agrandit l'image jusqu'à la taille de "
-                "l'écran, l'interface du jeu restant à la résolution de rendu.");
-      if (Get("gpu.d3d12.dlss") == "upscale") {
-        const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
-        const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
-        const float screen_h = io.DisplaySize.y * io.DisplayFramebufferScale.y;
-        const float ratio = std::min(screen_h / render_h, 3.0f);
-        if (ratio < 1.05f) {
-          Note(std::format("Rendu en {:.0f}p sur un écran de {:.0f}p : rien à agrandir, DLSS "
-                           "fait du DLAA. Baissez la résolution de rendu (onglet Affichage) pour "
-                           "l'agrandissement.",
-                           render_h, screen_h));
-        } else {
-          const char* mode = ratio >= 2.6f   ? "Ultra Performance"
-                             : ratio >= 1.85f ? "Performance"
-                             : ratio >= 1.6f  ? "Équilibré"
-                                              : "Qualité";
-          // Biais de mip : le SDK prend déjà log2(rendu / écran) ; ceci s'y ajoute (0 conseillé).
-          float lod = -GetFloat("gpu.d3d12.dlss_texture_lod_bias", 0.0f);
-          ImGui::SetNextItemWidth(Row("Finesse des textures",
-                                      "0 = réglage conseillé par NVIDIA. Plus haut : textures plus "
-                                      "fines mais risque de scintillement ; plus bas : plus douces."));
-          if (ImGui::SliderFloat("##dlss_lod", &lod, -1.0f, 1.0f, "%+.2f")) {
-            Set("gpu.d3d12.dlss_texture_lod_bias", std::format("{:.2f}", -lod));
-          }
-          Note(std::format("Rendu en {:.0f}p agrandi à {:.0f}p par DLSS (x{:.2f}, mode {}). "
-                           "FSR et CAS ci-dessus n'ont alors plus rien à agrandir. Moins de "
-                           "rendu = plus d'images par seconde : réglez la résolution de rendu "
-                           "dans l'onglet Affichage.",
-                           render_h, render_h * ratio, ratio, mode));
-        }
-      }
-    } else if (status == "needs_driver") {
-      Note("DLSS : votre carte NVIDIA le permet, mais son pilote est trop ancien. Mettez à jour le "
-           "pilote NVIDIA pour l'activer.");
-    } else if (status == "not_installed") {
-      Note("DLSS n'est pas installé. Relancez DiRT2Recomp.exe, puis « NVIDIA DLSS… » sur l'écran "
-           "d'accueil (licence de NVIDIA à accepter, environ 60 Mo).");
-    } else if (status == "not_built") {
-      Note("DLSS : cette version a été compilée sans le SDK NVIDIA DLSS "
-           "(tools\\dlss\\get-dlss.ps1, puis recompiler).");
-    } else if (status == "unavailable") {
-      Note("DLSS : demande une carte NVIDIA GeForce RTX.");
+  void DrawDlss(float render_h, float screen_h) {
+    Section("NVIDIA DLSS Super Resolution");
+    const float ratio = std::min(screen_h / render_h, 3.0f);
+    if (ratio < 1.05f) {
+      Note(std::format("Rendu en {:.0f}p sur un écran de {:.0f}p : rien à agrandir, DLSS lisse "
+                       "seulement les bords (DLAA). Baissez la résolution de rendu (onglet "
+                       "Affichage) pour l'agrandissement.",
+                       render_h, screen_h));
     } else {
-      Note("DLSS : demande le rendu Direct3D 12.");
-    }
-    if (status == "available") {
-      // Mise au point : une trace des dessins de 2 images dans le journal, sur l'écran en cours
-      // (chaque nouvelle valeur arme une trace ; réglage jamais enregistré).
-      ImGui::Spacing();
-      if (ImGui::Button("Tracer 2 images dans le journal (mise au point)")) {
-        trace_requests_ = trace_requests_ % 2 + 1;
-        Set("gpu.d3d12.trace_memory_in_frames", std::to_string(30 + trace_requests_));
-        status_ = "Trace dans environ une demi-seconde : le journal grossit de quelques Mo.";
-        status_error_ = false;
+      const char* mode = ratio >= 2.6f   ? "Ultra Performance"
+                         : ratio >= 1.85f ? "Performance"
+                         : ratio >= 1.6f  ? "Équilibré"
+                                          : "Qualité";
+      // Biais de mip : le SDK prend déjà log2(rendu / écran) ; ceci s'y ajoute (0 conseillé).
+      float lod = -GetFloat("gpu.d3d12.dlss_texture_lod_bias", 0.0f);
+      ImGui::SetNextItemWidth(Row("Finesse des textures",
+                                  "0 = réglage conseillé par NVIDIA. Plus haut : textures plus "
+                                  "fines mais risque de scintillement ; plus bas : plus douces."));
+      if (ImGui::SliderFloat("##dlss_lod", &lod, -1.0f, 1.0f, "%+.2f")) {
+        Set("gpu.d3d12.dlss_texture_lod_bias", std::format("{:.2f}", -lod));
       }
+      Note(std::format("Rendu en {:.0f}p agrandi à {:.0f}p (x{:.2f}, mode {}), l'interface du jeu "
+                       "restant en {:.0f}p. Moins de rendu = plus d'images par seconde : réglez la "
+                       "résolution de rendu dans l'onglet Affichage.",
+                       render_h, render_h * ratio, ratio, mode, render_h));
     }
-    if (status == "available" || status == "needs_driver") {
-      Note("Utilise NVIDIA DLSS. NVIDIA, GeForce RTX et DLSS sont des marques de NVIDIA "
-           "Corporation.");
+    // Mise au point : une trace des dessins de 2 images dans le journal, sur l'écran en cours
+    // (chaque nouvelle valeur arme une trace ; réglage jamais enregistré).
+    ImGui::Spacing();
+    if (ImGui::Button("Tracer 2 images dans le journal (mise au point)")) {
+      trace_requests_ = trace_requests_ % 2 + 1;
+      Set("gpu.d3d12.trace_memory_in_frames", std::to_string(30 + trace_requests_));
+      status_ = "Trace dans environ une demi-seconde : le journal grossit de quelques Mo.";
+      status_error_ = false;
     }
   }
 

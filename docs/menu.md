@@ -10,7 +10,7 @@ Navigation à la manette : croix ou stick gauche pour se déplacer, **A** pour v
 | Onglet | Réglages | Prise d'effet |
 |---|---|---|
 | Affichage | Plein écran / exclusif / fenêtré, taille de fenêtre, résolution de rendu (1x d'origine à 4x), bandes noires | Immédiate, sauf la résolution de rendu (relance) |
-| Upscaling | Bilinéaire / CAS / FSR 1, netteté, passes FSR ; NVIDIA DLSS (Désactivé / Super Resolution, avec le rapport et le mode DLSS affichés ; DLAA retiré du menu, un ancien réglage `dlaa` passe à Super Resolution) et bouton de trace de 2 images (mise au point), proposé seulement si `gpu.d3d12.dlss_status` vaut `available`, avec la mention des marques NVIDIA | Immédiate |
+| Upscaling | Une seule liste : Bilinéaire / AMD FidelityFX CAS / AMD FidelityFX FSR 1 / NVIDIA DLSS Super Resolution (DLSS seulement si `gpu.d3d12.dlss_status` vaut `available` ; le choisir met `present_effect` à bilinéaire et `dlss` à `upscale`, les autres mettent `dlss` à `off`). Réglages de la méthode choisie : netteté CAS, netteté et passes FSR, ou pour DLSS la finesse des textures, le rapport et le mode affichés, le bouton de trace de 2 images. Mention des marques NVIDIA | Immédiate |
 | Performances | Compteur d'images, synchro verticale, limite d'images, VRR | Immédiate |
 | Langue | Automatique (Windows), français, anglais, allemand, espagnol, italien | Au prochain lancement |
 
