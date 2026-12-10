@@ -124,6 +124,39 @@ Le journal dit `DLSS: available`, `DLSS: DLAA at 1280x720`, puis toutes les 300 
 Le SDK ne décale jamais les dessins en coordonnées écran (`clip_disable`) : les points des tests
 d'occultation des lueurs et reflets de lumière, qui clignotaient sinon.
 
+### DLSS Super Resolution (`dlss = 'upscale'`) — à tester (2026-12-10)
+
+Le jeu rend à la résolution de rendu (onglet Affichage du menu F10), DLSS agrandit la scène jusqu'à
+la taille de l'image du jeu à l'écran (au plus 3x par axe), et l'interface du jeu reste à la
+résolution de rendu.
+
+Fonctionnement (SDK `433eecf`) :
+1. Après la composition (`A8658349E7515F4A`), le SDK copie la scène, la donne à DLSS, et laisse la
+   cible de rendu au jeu, qui dessine son HUD dessus comme d'habitude.
+2. À la présentation, une passe compare le tampon d'affichage avec la copie de la scène. Pixel
+   identique (à `dlss_hud_threshold` près) : scène, pris dans l'image DLSS. Pixel différent : HUD
+   ou effet ajouté après la composition, pris dans le tampon d'affichage agrandi en bilinéaire.
+3. Un écran sans composition (menus, chargements) ou un effet plein écran (fondu, pause) donne donc
+   simplement l'image habituelle, agrandie par le présentateur.
+
+Le mode de qualité DLSS suit le rapport : < 1,6 Qualité, < 1,85 Équilibré, < 2,6 Performance,
+sinon Ultra Performance ; le jitter passe de 16 à jusqu'à 72 phases (8 par pixel de sortie).
+Sous 1,05 (écran pas plus grand que le rendu), c'est du DLAA.
+
+Exemples : écran 1440p et rendu 1x (720p) → x2 Performance ; écran 4K et rendu 2x (1440p) → x1,5
+Qualité ; écran 1080p et rendu 1x → x1,5 Qualité.
+
+Journal attendu : `DLSS: upscaling 1280x720 to 2560x1440 (Performance mode)`, puis toutes les
+600 présentations `DLSS: N% of the image kept from the title (HUD or effects), red and blue as is,
+scene matching ...`. En course, N doit être petit (le HUD) ; s'il est proche de 100 %, le tampon
+d'affichage ne ressemble pas à la scène et rien n'est agrandi par DLSS : envoyer le journal.
+
+Réglages : `dlss_output_scale` (0 = taille à l'écran, sinon facteur fixe 1 à 3, pratique en
+fenêtre), `dlss_hud_threshold` (0,012).
+
+Pas encore fait : biais de mip des textures (DLSS conseille des textures plus fines en
+upscaling), HUD à la résolution de l'écran.
+
 #### Outils de mise au point
 
 - `gpu.d3d12.temporal_jitter_fixed_x` / `_y` (pixels, non enregistrés) : décalage fixe, pour

@@ -121,6 +121,7 @@ constexpr std::array kEffects = {
 constexpr std::array kDlssModes = {
     Choice{"Désactivé", "off"},
     Choice{"DLAA (anticrénelage, résolution native)", "dlaa"},
+    Choice{"Super Resolution (agrandit jusqu'à l'écran)", "upscale"},
 };
 
 constexpr std::array kFrameLimits = {
@@ -540,7 +541,7 @@ class MenuDialog final : public rex::ui::DialogBase {
       }
     }
 
-    DrawDlss();
+    DrawDlss(io);
 
     const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
     const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
@@ -558,13 +559,36 @@ class MenuDialog final : public rex::ui::DialogBase {
   }
 
   // DLSS n'est proposé que là où il fonctionne : le pilote D3D12 écrit gpu.d3d12.dlss_status.
-  void DrawDlss() {
+  void DrawDlss(const ImGuiIO& io) {
     Section("NVIDIA DLSS");
     const std::string status = Get("gpu.d3d12.dlss_status");
     if (status == "available") {
       ChoiceRow("DLSS", "##dlss", kDlssModes, "gpu.d3d12.dlss",
-                "S'applique tout de suite. DLAA lisse les bords à la résolution de rendu, avec "
-                "l'intelligence artificielle de NVIDIA.");
+                "S'applique tout de suite. DLAA lisse les bords à la résolution de rendu. Super "
+                "Resolution agrandit l'image jusqu'à la taille de l'écran, l'interface du jeu "
+                "restant à la résolution de rendu.");
+      if (Get("gpu.d3d12.dlss") == "upscale") {
+        const int scale = std::clamp(GetInt("gpu.resolution_scale_x", 1), 1, 8);
+        const float render_h = static_cast<float>(GetInt("ui.video_mode_height", 720) * scale);
+        const float screen_h = io.DisplaySize.y * io.DisplayFramebufferScale.y;
+        const float ratio = std::min(screen_h / render_h, 3.0f);
+        if (ratio < 1.05f) {
+          Note(std::format("Rendu en {:.0f}p sur un écran de {:.0f}p : rien à agrandir, DLSS "
+                           "fait du DLAA. Baissez la résolution de rendu (onglet Affichage) pour "
+                           "l'agrandissement.",
+                           render_h, screen_h));
+        } else {
+          const char* mode = ratio >= 2.6f   ? "Ultra Performance"
+                             : ratio >= 1.85f ? "Performance"
+                             : ratio >= 1.6f  ? "Équilibré"
+                                              : "Qualité";
+          Note(std::format("Rendu en {:.0f}p agrandi à {:.0f}p par DLSS (x{:.2f}, mode {}). "
+                           "FSR et CAS ci-dessus n'ont alors plus rien à agrandir. Moins de "
+                           "rendu = plus d'images par seconde : réglez la résolution de rendu "
+                           "dans l'onglet Affichage.",
+                           render_h, render_h * ratio, ratio, mode));
+        }
+      }
     } else if (status == "needs_driver") {
       Note("DLSS : votre carte NVIDIA le permet, mais son pilote est trop ancien. Mettez à jour le "
            "pilote NVIDIA pour l'activer.");
