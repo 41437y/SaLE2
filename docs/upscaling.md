@@ -207,7 +207,30 @@ appliqué au lancement suivant ; il faut les DLL signées d'AMD à côté de `di
   de l'image du jeu (sans les bandes noires).
 
 Journal : `FSR frame generation: available`, `swap chain created`, `context for …`, puis toutes les
-600 présentations `N of the last 600 presents with a generated frame`.
+600 présentations `N of the last 600 presents with a generated frame, M of them with the image
+without the HUD`.
 
-Pas encore : l'image sans HUD (le HUD est interpolé avec la scène et peut se déformer), la file de
-calcul asynchrone, l'activation sans relancer, et le menu F10 ouvert (il peut perturber le rythme).
+Premier essai (RTX 3060, 2026-12-10) : la course est bonne, mais des traînées sur les menus en 3D,
+le magazine et le compteur d'images : l'interface (menus du jeu, HUD, compteur, menu F10) était
+interpolée avec le mouvement de la scène.
+
+### Image sans HUD (2026-12-10, à tester)
+
+AMD sépare l'interface de la scène si on lui donne, à chaque présentation, la même image **sans
+l'interface** (`HUDLessColor`) : ce qui diffère entre les deux est l'interface, posée telle quelle
+sur l'image générée.
+
+- Au déclencheur (`A8658349E7515F4A`), sans DLSS, la cible de rendu (scène composée, avant le HUD)
+  est copiée ; avec DLSS SR, l'image DLSS sert.
+- À la présentation du jeu, la passe de composition du DLSS écrit aussi cette image sans HUD, avec le
+  même ordre rouge/bleu que l'image affichée ; le gamma est appliqué une seconde fois dessus.
+- Le présentateur la peint comme l'image affichée (mêmes effets, bilinéaire / CAS / FSR 1, mêmes
+  bandes noires) dans une texture de la taille de l'écran, une par tampon de la chaîne. Le compteur
+  et le menu F10, dessinés seulement sur l'image affichée, comptent donc comme interface.
+
+Compteur d'images : avec la génération, il affiche les images vraiment affichées (images du jeu +
+images générées, d'après `gpu.d3d12.frame_generation_generated_percent`) et, en dessous, les images
+du jeu.
+
+Pas encore : la file de calcul asynchrone, l'activation sans relancer, le menu F10 ouvert (il peut
+perturber le rythme), et les écrans où le déclencheur n'est pas dessiné (pas d'image sans HUD).

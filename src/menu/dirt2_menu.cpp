@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <format>
 #include <string_view>
 #include <vector>
@@ -769,14 +770,40 @@ class FpsCounterDialog final : public rex::ui::DialogBase {
         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing |
         ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("##dirt2_fps", nullptr, kFlags)) {
-      ImGui::TextColored(kAmber, "%.0f", io.Framerate);
-      ImGui::SameLine();
-      ImGui::TextColored(kTextDim, "images/s   %.1f ms", 1000.0f / std::max(io.Framerate, 1.0f));
+      // Avec la génération d'images, une partie des images affichées est générée entre deux
+      // images du jeu : le pilote publie la part des présentations suivies d'une image générée.
+      if (!generated_percent_setting_) {
+        if (auto setting =
+                rex::GetSettingsRegistry().Find("gpu.d3d12.frame_generation_generated_percent")) {
+          generated_percent_setting_ = *setting;
+        }
+      }
+      int generated_percent = 0;
+      if (generated_percent_setting_) {
+        generated_percent = std::atoi(generated_percent_setting_->GetText().c_str());
+      }
+      const float game_rate = io.Framerate;
+      if (generated_percent > 0) {
+        const float shown_rate = game_rate * (1.0f + float(generated_percent) / 100.0f);
+        ImGui::TextColored(kAmber, "%.0f", shown_rate);
+        ImGui::SameLine();
+        ImGui::TextColored(kTextDim, "images/s affichées");
+        ImGui::TextColored(kTextDim, "%.0f images/s du jeu   %.1f ms", game_rate,
+                           1000.0f / std::max(game_rate, 1.0f));
+      } else {
+        ImGui::TextColored(kAmber, "%.0f", game_rate);
+        ImGui::SameLine();
+        ImGui::TextColored(kTextDim, "images/s   %.1f ms", 1000.0f / std::max(game_rate, 1.0f));
+      }
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
     return true;
   }
+
+ private:
+  // Réglage gpu.d3d12.frame_generation_generated_percent, cherché une fois.
+  rex::SettingBase* generated_percent_setting_ = nullptr;
 };
 
 std::unique_ptr<rex::ui::IDialog> CreateMenu(rex::ui::IUISystem&) {
