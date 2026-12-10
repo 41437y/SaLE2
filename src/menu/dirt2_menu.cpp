@@ -112,6 +112,11 @@ constexpr std::array kWindowSizes = {
     Choice{"3440 x 1440", "3440x1440"}, Choice{"3840 x 2160", "3840x2160"},
 };
 
+constexpr std::array kFrameGeneration = {
+    Choice{"Désactivée", "off"},
+    Choice{"AMD FSR Frame Generation", "fsr"},
+};
+
 constexpr std::array kEffects = {
     Choice{"Bilinéaire (d'origine)", "bilinear"},
     Choice{"AMD FidelityFX CAS", "cas"},
@@ -654,6 +659,30 @@ class MenuDialog final : public rex::ui::DialogBase {
              "Autorise le déchirement et le VRR quand la synchro verticale est coupée.");
     Note("Le jeu n'est plus bloqué à 30 images/s comme sur Xbox 360 : la limite ci-dessus "
          "fixe le maximum. Le compteur montre les images réellement affichées.");
+
+    // La génération d'images n'est proposée que si les DLL d'AMD sont là (le pilote D3D12 écrit
+    // gpu.d3d12.frame_generation_status).
+    Section("Génération d'images");
+    const std::string fg_status = Get("gpu.d3d12.frame_generation_status");
+    if (fg_status == "available") {
+      ChoiceRow("Génération d'images", "##frame_generation", kFrameGeneration,
+                "gpu.d3d12.frame_generation",
+                "Insère une image calculée entre deux images du jeu : plus fluide, un peu plus de "
+                "latence. S'applique au prochain lancement (Enregistrer et relancer).");
+      if (Get("gpu.d3d12.frame_generation") == "fsr") {
+        CheckRow("Lignes de mise au point", "##fg_debug", "gpu.d3d12.frame_generation_debug",
+                 "Dessine les repères d'AMD (déchirement et rythme des images).");
+        Note("Version de test : l'interface du jeu (chrono, carte) peut encore se déformer en "
+             "mouvement.");
+      }
+    } else if (fg_status == "not_installed") {
+      Note("Génération d'images : les DLL d'AMD ne sont pas à côté du jeu "
+           "(tools\\fidelityfx\\get-fidelityfx.ps1, puis recompiler).");
+    } else if (fg_status == "failed") {
+      Note("Génération d'images : les DLL d'AMD n'ont pas pu être chargées (voir le journal).");
+    } else {
+      Note("Génération d'images : demande le rendu Direct3D 12.");
+    }
   }
 
   void DrawLanguage() {

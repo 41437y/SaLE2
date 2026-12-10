@@ -51,6 +51,21 @@ add_custom_command(TARGET dirt2 POST_BUILD
           "${CMAKE_CURRENT_SOURCE_DIR}/resources/gamecontrollerdb.txt"
           "$<TARGET_FILE_DIR:dirt2>/gamecontrollerdb.txt")
 
+# Génération d'images AMD FSR : les DLL signées d'AMD (tools\fidelityfx\get-fidelityfx.ps1) et
+# leur licence à côté de l'exécutable, si elles ont été téléchargées. Le SDK les charge à
+# l'exécution : sans elles, l'option n'apparaît pas.
+set(DIRT2_FIDELITYFX_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/fidelityfx-bin")
+if (EXISTS "${DIRT2_FIDELITYFX_BIN_DIR}/amd_fidelityfx_framegeneration_dx12.dll")
+  add_custom_command(TARGET dirt2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${DIRT2_FIDELITYFX_BIN_DIR}/amd_fidelityfx_loader_dx12.dll"
+            "${DIRT2_FIDELITYFX_BIN_DIR}/amd_fidelityfx_framegeneration_dx12.dll"
+            "$<TARGET_FILE_DIR:dirt2>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${DIRT2_FIDELITYFX_BIN_DIR}/license.md"
+            "$<TARGET_FILE_DIR:dirt2>/amd_fidelityfx_LICENSE.md")
+endif ()
+
 # DLSS : la DLL de NVIDIA et sa licence à côté de l'exécutable.
 if (REXGLUE_DLSS_SDK_DIR)
   add_custom_command(TARGET dirt2 POST_BUILD

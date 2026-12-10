@@ -46,6 +46,10 @@ class Dirt2App : public rex::app::TitleApp {
         {"gpu.d3d12.temporal_jitter_msaa_only", "true"},
         {"gpu.d3d12.dlss_motion_scale_x", "-40"},
         {"gpu.d3d12.dlss_motion_scale_y", "-40"},
+        // Génération d'images AMD FSR : la caméra vient de la vue-projection de l'image en cours,
+        // c133 à c136 du vertex shader de la pré-passe des vecteurs de mouvement.
+        {"gpu.d3d12.frame_generation_camera_vertex_shader", "902A2C3CB2AE4E22"},
+        {"gpu.d3d12.frame_generation_camera_constant", "133"},
     };
     for (const auto& [name, value] : dlss_defaults) {
       (void)settings.SetText(rex::SettingLayer::kTitle, name, value);

@@ -68,3 +68,4 @@ thirdparty/dlss-sdk/
 # Captures et rapports de mise au point (RenderDoc, vidéos, traces)
 captures/
 __pycache__/
+thirdparty/fidelityfx-bin/

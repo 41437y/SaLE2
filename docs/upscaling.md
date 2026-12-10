@@ -189,3 +189,25 @@ Non prévu : HUD à la résolution de l'écran (pas un besoin pour ce jeu).
   mesurer sur deux captures d'écran où l'image bouge vraiment.
 - `gpu.d3d12.trace_memory_in_frames` : la trace journalise aussi le jitter de chaque dessin.
 - Vidéo image par image : `frame_limit = 60.0` et OBS à 60 images par seconde (NVENC, CQP 16).
+
+## Génération d'images AMD FSR — première version, à tester (2026-12-10)
+
+SDK `871c1a6`. Réglage `gpu.d3d12.frame_generation = 'fsr'` (menu F10, onglet *Performances*),
+appliqué au lancement suivant ; il faut les DLL signées d'AMD à côté de `dirt2.exe`
+(`tools\fidelityfx\get-fidelityfx.ps1`, puis recompiler).
+
+- La chaîne de présentation est créée par AMD (`ffxCreateContextDescFrameGenerationSwapChainForHwndDX12`)
+  quand l'option est active ; sinon rien ne change.
+- Chaque image du jeu, après la composition (`A8658349E7515F4A`), le SDK donne à AMD la profondeur
+  (fetch 2), les vecteurs de mouvement convertis comme pour DLSS (aussi sans DLSS) et la caméra.
+- Caméra : la vue-projection c133-c136 du vertex shader `902A2C3CB2AE4E22` (pré-passe des vecteurs).
+  Mesuré sur la trace du magazine : plan proche 0,02, plan lointain ≈ 9 600, champ vertical 41,9°,
+  rapport 16:9 retrouvé (les longueurs des colonnes x et y donnent 1,469 et 2,611).
+- Avant chaque présentation, la génération est activée si l'image a été préparée, sur le rectangle
+  de l'image du jeu (sans les bandes noires).
+
+Journal : `FSR frame generation: available`, `swap chain created`, `context for …`, puis toutes les
+600 présentations `N of the last 600 presents with a generated frame`.
+
+Pas encore : l'image sans HUD (le HUD est interpolé avec la scène et peut se déformer), la file de
+calcul asynchrone, l'activation sans relancer, et le menu F10 ouvert (il peut perturber le rythme).
