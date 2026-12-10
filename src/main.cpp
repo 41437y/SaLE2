@@ -52,10 +52,18 @@ class Dirt2App : public rex::app::TitleApp {
         {"gpu.d3d12.dlss_motion_scale_x", "-40"},
         {"gpu.d3d12.dlss_motion_scale_y", "-40"},
         // Génération d'images AMD FSR : la caméra vient de la vue-projection de l'image en cours,
-        // c133 à c136 du vertex shader de la pré-passe des vecteurs de mouvement (en course, le
-        // plus fréquent de la pré-passe est C819EAF35E58EC27 : à vérifier, une matrice qui n'a pas
-        // la forme d'une vue-projection est ignorée).
-        {"gpu.d3d12.frame_generation_camera_vertex_shader", "902A2C3CB2AE4E22,C819EAF35E58EC27"},
+        // dans les vertex shaders de la pré-passe des vecteurs de mouvement : menus c133 (image
+        // précédente c137), course c8 ou c4 (précédente c64), relevés sur des traces.
+        {"gpu.d3d12.frame_generation_camera_vertex_shader",
+         "902A2C3CB2AE4E22:133:137,C819EAF35E58EC27:8:64,C82DDC1DEB79EF29:4:64"},
+        // La profondeur vaut 1 - profondeur de l'espace de découpe (1 près, 0 loin) : vérifié en
+        // course, la reprojection avec les deux matrices retrouve les vecteurs du jeu à 0,2 pixel
+        // près (médiane).
+        {"gpu.d3d12.dlss_depth_inverted", "true"},
+        // Les vecteurs du jeu sont plafonnés à 20 pixels par image (0,5 du codage) ; en course le
+        // sol près de la voiture va jusqu'à 80. Au plafond, le mouvement de la caméra calculé
+        // depuis la profondeur prend le relais.
+        {"gpu.d3d12.dlss_motion_saturated", "0.48"},
         {"gpu.d3d12.frame_generation_camera_constant", "133"},
     };
     for (const auto& [name, value] : dlss_defaults) {

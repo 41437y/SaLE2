@@ -234,3 +234,16 @@ du jeu.
 
 Pas encore : la file de calcul asynchrone, l'activation sans relancer, le menu F10 ouvert (il peut
 perturber le rythme), et les écrans où le déclencheur n'est pas dessiné (pas d'image sans HUD).
+
+### Course : composition sans profondeur, vecteurs plafonnés (2026-12-10)
+
+- En course, la composition est une variante (`0A8C8EB54656A139`) qui ne lit pas la profondeur : ni
+  DLSS ni la génération d'images ne tournaient en course. Les deux variantes déclenchent maintenant,
+  la profondeur étant copiée au masque d'ombre plein écran (`18753C34E1722B93`, fetch 0).
+- Caméra en course : vue-projection en c8 (`C819EAF35E58EC27`) ou c4 (`C82DDC1DEB79EF29`), celle de
+  l'image précédente en c64. La profondeur vaut 1 − profondeur de découpe (1 près, 0 loin) :
+  reprojetée avec ces matrices, elle retrouve les vecteurs du jeu à 0,2 pixel près (médiane).
+- Capture en roulant : 43 % de l'image a des vecteurs au plafond de 20 pixels, alors que le vrai
+  mouvement va jusqu'à 130 pixels (médiane 46). D'où les traînées autour des voitures. Au plafond,
+  le mouvement de la caméra calculé depuis la profondeur remplace le vecteur du jeu
+  (`dlss_motion_saturated = 0.48`) ; les voitures, rarement au plafond, gardent le leur.
